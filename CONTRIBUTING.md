@@ -12,7 +12,7 @@ You need macOS 27 or later, Xcode 27, [XcodeGen](https://github.com/yonaskolb/Xc
 
 ```sh
 brew install xcodegen gitleaks
-git clone https://github.com/XNyetok/Jambul.git
+git clone https://github.com/Nyetokid/Jambul.git
 cd Jambul
 ./scripts/setup.sh
 ```

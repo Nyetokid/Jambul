@@ -1,6 +1,6 @@
 # Jambul
 
-[![CI](https://github.com/XNyetok/Jambul/actions/workflows/ci.yml/badge.svg)](https://github.com/XNyetok/Jambul/actions/workflows/ci.yml)
+[![CI](https://github.com/Nyetokid/Jambul/actions/workflows/ci.yml/badge.svg)](https://github.com/Nyetokid/Jambul/actions/workflows/ci.yml)
 
 A notch utility for macOS: small, quiet and fast.
 
@@ -21,7 +21,7 @@ Jambul turns the notch into a living island. Hover over it to open it, move away
 - Made for MacBooks with a notch. On other screens the island appears when you move the pointer to the top center.
 
 ## Install
-1. Download the latest `Jambul-<version>.zip` from [jambul.web.id](https://jambul.web.id) or [Releases](https://github.com/XNyetok/Jambul/releases), unzip it, and move `Jambul.app` to Applications.
+1. Download the latest `Jambul-<version>.zip` from [jambul.web.id](https://jambul.web.id) or [Releases](https://github.com/Nyetokid/Jambul/releases), unzip it, and move `Jambul.app` to Applications.
 2. Optionally, check the download against its checksum: `shasum -a 256 -c Jambul-<version>.zip.sha256`.
 3. Open Jambul. It isn't notarized by Apple yet, so macOS refuses to open it the first time. Go to System Settings → Privacy & Security, find the message about Jambul, and choose **Open Anyway**.
 
@@ -31,7 +31,7 @@ Jambul lives in the notch and in the menu bar, not in the Dock.
 You need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). Contributors also need [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
 
 ```sh
-git clone https://github.com/XNyetok/Jambul.git
+git clone https://github.com/Nyetokid/Jambul.git
 cd Jambul
 ./scripts/setup.sh   # installs the git hooks that keep secrets out of commits
 ./scripts/run.sh     # builds a debug build and launches it
