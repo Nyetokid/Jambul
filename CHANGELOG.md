@@ -120,15 +120,15 @@ The first public release.
 - Day and time beside the notch while a full-screen app hides the menu bar, written as the locale writes them and shortened where a 12-hour clock needs the room, and an option to hide the island in full screen.
 - Settings: open at login, hover speed, haptic taps and the timer's sound.
 
-[Unreleased]: https://github.com/XNyetok/Jambul/compare/v0.7.0...HEAD
-[0.7.0]: https://github.com/XNyetok/Jambul/compare/v0.6.2...v0.7.0
-[0.6.2]: https://github.com/XNyetok/Jambul/compare/v0.6.1...v0.6.2
-[0.6.1]: https://github.com/XNyetok/Jambul/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/XNyetok/Jambul/compare/v0.5.1...v0.6.0
-[0.5.1]: https://github.com/XNyetok/Jambul/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/XNyetok/Jambul/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/XNyetok/Jambul/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/XNyetok/Jambul/compare/v0.2.1...v0.3.0
-[0.2.1]: https://github.com/XNyetok/Jambul/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/XNyetok/Jambul/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/XNyetok/Jambul/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Nyetokid/Jambul/compare/v0.6.2...v0.7.0
+[0.6.2]: https://github.com/Nyetokid/Jambul/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/Nyetokid/Jambul/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/Nyetokid/Jambul/compare/v0.5.1...v0.6.0
+[0.5.1]: https://github.com/Nyetokid/Jambul/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/Nyetokid/Jambul/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/Nyetokid/Jambul/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Nyetokid/Jambul/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/Nyetokid/Jambul/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/Nyetokid/Jambul/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Nyetokid/Jambul/releases/tag/v0.1.0
