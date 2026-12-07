@@ -9,7 +9,7 @@ import SwiftUI
 /// (`busyLoad`) in a row warn. The Mac going to sleep ends it.
 ///
 /// Each warning comes once, as it starts, and again only after things have stayed calm for `rearmAfter`. While the Mac
-/// is hot or out of memory, it rests beside the notch.
+/// is hot or out of memory, it rests beside the notch. Its tab shows the Mac at a glance (`SystemTab`).
 @MainActor
 @Observable
 final class SystemActivity: IslandActivity {
@@ -57,7 +57,7 @@ final class SystemActivity: IslandActivity {
     /// Minutes in a row of heavy load that make the Mac work hard.
     static let busyMinutes = 10
     /// The share of the CPU in use over a minute that counts as heavy.
-    static let busyLoad = 0.75
+    nonisolated static let busyLoad = 0.75
     /// A warning has two lines to read, so it stays a little longer than other peeks; one that must be seen stays as
     /// long as a low battery's.
     static let peekDuration: Duration = .seconds(4)
@@ -357,10 +357,9 @@ final class SystemActivity: IslandActivity {
                                     numberFormatStyle: .number.precision(.fractionLength(0))))
     }
 
-    /// An app's name short enough for a peek's second line: a long one loses its middle, so both ends still say which
-    /// it is, and the line still says what it does.
-    static func shortName(_ name: String) -> String {
-        let limit = 22
+    /// An app's name short enough for a peek's second line, or with a smaller `limit` for a card: a long one loses its
+    /// middle, so both ends still say which it is, and the line still says what it does.
+    static func shortName(_ name: String, limit: Int = 22) -> String {
         guard name.count > limit else { return name }
         let head = limit / 2
         return "\(name.prefix(head))…\(name.suffix(limit - head - 1))"
@@ -376,7 +375,7 @@ final class SystemActivity: IslandActivity {
     private var showsMemory: Bool { shownMemory == .critical }
 
     private var color: Color {
-        showsMemory || shownHeat == .critical ? .red : .orange
+        showsMemory ? shownMemory.color : shownHeat.color
     }
 
     var tint: Color { isLive ? color : .white }

@@ -54,29 +54,31 @@ final class OpenIslandTests {
         return CGPoint(x: left + width - 6, y: contentMiddle)
     }
 
-    /// Every tab Jambul has fits beside the notch, the MacBook Air's measured one and wider ones too, at full width:
-    /// the left side holds the extra one.
+    /// Every tab Jambul has fits beside the notch, the MacBook Air's measured one and wider ones too: three on each
+    /// side, at full width beside the MacBook Air's.
     @Test(arguments: [179, 190, 200, 210, 220] as [CGFloat])
     func everyTabFitsBesideTheNotch(notchWidth: CGFloat) {
         let (home, _, _) = registerJambulsActivities()
         let notch = NotchMetrics(size: CGSize(width: notchWidth, height: 32), compactHeight: 33)
         let tabs = activities.activities.filter(\.hasTab)
         let sides = IslandLayout.tabSides(count: tabs.count)
-        #expect(sides.leading == 3 && sides.trailing == 2)
-        let width = IslandLayout.tabButtonWidth(count: sides.leading, notch: notch)
-        let left = Array(tabs.prefix(sides.leading))
-        let group = NSHostingView(rootView: TabGroupHost(tabs: left, selected: home.id, buttonWidth: width))
-            .fittingSize
+        #expect(sides.leading == 3 && sides.trailing == 3)
         let room = IslandLayout.besideNotchRoom(notch)
-        #expect(group.width <= room, "\(left.count) tabs are \(group.width) pt wide, with room for \(room)")
-        #expect(group.height <= notch.size.height)
+        for side in [Array(tabs.prefix(sides.leading)), Array(tabs.suffix(sides.trailing))] {
+            let width = IslandLayout.tabButtonWidth(count: side.count, notch: notch)
+            if notchWidth == 179 { #expect(width == IslandLayout.tabButtonSize.width) }
+            let group = NSHostingView(rootView: TabGroupHost(tabs: side, selected: home.id, buttonWidth: width))
+                .fittingSize
+            #expect(group.width <= room, "\(side.count) tabs are \(group.width) pt wide, with room for \(room)")
+            #expect(group.height <= notch.size.height)
+        }
     }
 
-    /// The tabs beside the notch go Home, the usage limits, Claude Code's sessions, Keep Awake and the timer.
-    @Test func theTabsGoHomeUsageClaudeCodeKeepAwakeAndTheTimer() {
+    /// The tabs beside the notch go Home, the usage limits, Claude Code's sessions, Keep Awake, the timer and the Mac.
+    @Test func theTabsGoHomeUsageClaudeCodeKeepAwakeTheTimerAndTheMac() {
         registerJambulsActivities()
         let model = IslandModel(notch: notch, activities: activities)
-        #expect(model.tabs.map(\.id) == ["home", "usage", "agent", "keepAwake", "timer"])
+        #expect(model.tabs.map(\.id) == ["home", "usage", "agent", "keepAwake", "timer", "system"])
     }
 
     /// On one side of the MacBook Air's notch, three tabs keep their full width and four would narrow to fit, so the

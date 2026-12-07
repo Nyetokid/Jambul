@@ -23,7 +23,7 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 - **Several activities at once:** the most important keeps the right of the compact island, and the others take turns on its left.
 - **Tabs:** the open island shows one feature per tab, split between the two sides of the camera, with one color per feature. In full screen the day and time show below the camera.
 - **Home:** the first tab, with a card for each feature, where the island opens as Jambul starts. After that it opens on the tab you looked at last.
-- **System warnings:** peeks when the Mac runs hot, works hard for ten minutes, or runs low on memory, naming the app using the most. Heat and memory come from macOS's own thermal state and memory pressure.
+- **System:** a tab with the Mac's temperature, memory, CPU load and free disk space, read only while it's open, and peeks when the Mac runs hot, works hard for ten minutes, or runs low on memory, naming the app using the most. Heat and memory come from macOS's own thermal state and memory pressure.
 - **Usage limits:** Claude and Codex limits in a tab, with peeks at 80% and 95%, when a limit runs out and when it's back. Jambul gets the numbers from Claude Code's status line and the Codex CLI. Automatic Antigravity usage checks are paused.
 - **Coding sessions.** Claude Code, Codex CLI and Antigravity CLI share a Sessions tab and an indicator beside the notch. Peeks show confirmed requests and turn results, and Keep Awake can stay on until the monitored sessions finish.
 - **Motion:** as the island opens, the glyph beside the notch travels to its place in it, and back as it closes. Numbers roll as they change.
@@ -32,7 +32,6 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 
 ## Next
 The next feature comes from this list:
-- **System tab:** the Mac's temperature, memory, CPU and disk at a glance, read only while the tab is open.
 - **Prayer times and imsakiyah:** reuses the timer, with the city chosen by hand, so no permissions or private APIs are needed.
 - Calendar, AirPods and Bluetooth devices, and a file shelf with AirDrop.
 

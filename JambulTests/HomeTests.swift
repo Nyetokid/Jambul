@@ -12,6 +12,43 @@ private final class Calls {
 /// cards say.
 @MainActor
 final class HomeTests {
+    /// A label that shrinks to fit keeps its line's height and baseline, so it and the value above it stay level with
+    /// the other cards'.
+    @Test func aShrunkLabelKeepsTheCardLevel() throws {
+        // Capitals only, so the label's lowest row is its baseline.
+        let short = try Self.rows(label: "CPU"), shrunk = try Self.rows(label: "CPU USED BY THE BUSIEST APP")
+        #expect(shrunk.valueTop == short.valueTop)
+        #expect(shrunk.labelBaseline == short.labelBaseline)
+    }
+
+    /// Rows of a card at 2×, counted from the top: the first of its white value, and the last drawn at all, its grey
+    /// label's. The glyph is left out.
+    private static func rows(label: String) throws -> (valueTop: Int, labelBaseline: Int) {
+        let card = HomeCardContent(Text(label)) { EmptyView() } value: { Text("92%") }
+            .homeCardFrame(fill: 0)
+            .frame(width: 96, height: HomeCardStyle.height)
+            .background(.black)
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try #require(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                             bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        func isDrawn(_ row: Int, brighterThan level: UInt8) -> Bool {
+            (0..<width).contains { x in
+                let i = (row * width + x) * 4
+                return pixels[i] > level && pixels[i + 1] > level && pixels[i + 2] > level
+            }
+        }
+        let valueTop = try #require((0..<height).first { isDrawn($0, brighterThan: 200) })
+        let labelBaseline = try #require((0..<height).last { isDrawn($0, brighterThan: 60) })
+        return (valueTop, labelBaseline)
+    }
+
     private let activities = ActivityCenter()
     private let defaults: UserDefaults
 

@@ -155,6 +155,23 @@ struct SystemActivityTests {
     @Test func aLongAppNameLosesItsMiddle() {
         #expect(SystemActivity.shortName("Google Chrome") == "Google Chrome")
         #expect(SystemActivity.shortName("spotlightknowledged.updater") == "spotlightkn…ed.updater")
+        #expect(SystemActivity.shortName("spotlightknowledged.updater", limit: 16) == "spotligh…updater")
+    }
+
+    @Test func theTabTakesTheColorOfWhatIsWrong() {
+        let system = system()
+        #expect(system.tabTint == nil)
+        system.update(heat: .fair)
+        #expect(system.tabTint == nil)
+        system.update(memory: .warning)
+        #expect(system.tabTint == .yellow)
+        system.update(heat: .serious)
+        #expect(system.tabTint == .orange)
+        system.update(memory: .critical)
+        #expect(system.tabTint == .red)
+        system.update(memory: .normal)
+        system.update(heat: .critical)
+        #expect(system.tabTint == .red)
     }
 
     // MARK: - Memory
