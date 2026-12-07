@@ -4,6 +4,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Fixed
+- Jambul's memory no longer grows each time a usage or battery number rolls to a new value.
+
 ## [0.7.0] - 2026-11-25
 Jambul gets its own icon and its own symbols for AI tools, and stops checking Antigravity usage.
 

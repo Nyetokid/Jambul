@@ -83,9 +83,9 @@ final class BatteryActivity: IslandActivity {
             Image(systemName: reading.isOnExternalPower ? "battery.100.bolt" : Self.symbol(for: reading.percent))
                 .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
         } value: {
-            Text((Double(reading.percent) / 100).formatted(.percent))
+            RollingNumber((Double(reading.percent) / 100).formatted(.percent), value: Double(reading.percent),
+                          keeping: .leading)
                 .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.primary))
-                .contentTransition(Motion.numberTransition(value: Double(reading.percent)))
                 .animation(Motion.valueChange, value: reading.percent)
         }
     }
