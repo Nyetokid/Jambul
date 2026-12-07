@@ -4,6 +4,12 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- Peeks warn when your Mac runs hot, works hard for ten minutes, or runs low on memory, naming the app using the most.
+
+### Changed
+- A peek's second line now runs the peek's whole width, with the time or number moved up beside the title, so more of an agent's last words show.
+
 ### Fixed
 - Jambul's memory no longer grows each time a usage or battery number rolls to a new value.
 - A question from Claude Code shows a question mark beside the notch and in Sessions, not a raised hand.

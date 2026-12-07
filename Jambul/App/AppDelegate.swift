@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Feedback.playTaps(preferences.hapticTaps)
     })
     private lazy var battery = BatteryActivity(activities: activities)
+    private lazy var system = SystemActivity(activities: activities)
+    private let systemMonitor = SystemMonitor()
     /// Made only when Jambul really launches: under tests it would pick up the running app's saved state and forget it.
     private var keepAwake: KeepAwakeActivity?
     private let power = PowerMonitor()
@@ -49,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         savedURL: Self.supportFolder.appending(path: "agy-statusline.json"), relay: sessionRelay)
     #if DEBUG
     private let demo = DemoActivity()
+    private var systemSampleEnd: Task<Void, Never>?
     #endif
 
     /// ~/Library/Application Support/Jambul. Short enough for the socket's path, which a Unix socket limits.
@@ -63,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let keepAwake = KeepAwakeActivity(activities: activities)
         self.keepAwake = keepAwake
         activities.registerJambulsActivities(home: home, usage: usage, agent: agent, keepAwake: keepAwake,
-                                             timer: timer, battery: battery)
+                                             timer: timer, system: system, battery: battery)
         #if DEBUG
         activities.register(demo)
         #endif
@@ -82,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keepAwake.update($0)
         }
         power.start()
+        startSystem()
         #if DEBUG
         // For measuring a running countdown without clicking. Quit Jambul first, or `open` only brings the running one
         // forward: pkill -x Jambul; open --env JAMBUL_START_TIMER=<seconds> Jambul.app
@@ -336,6 +340,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: - System
+
+    private func startSystem() {
+        system.warns = preferences.warnsAboutSystem
+        let settingsChanged = preferences.onChange
+        preferences.onChange = { [weak self] in
+            settingsChanged?()
+            guard let self else { return }
+            self.system.warns = self.preferences.warnsAboutSystem
+        }
+        systemMonitor.onHeat = { [system] in system.update(heat: $0) }
+        systemMonitor.onMemory = { [system] in system.update(memory: $0) }
+        systemMonitor.onSleep = { [system] in system.macWillSleep() }
+        systemMonitor.onWake = { [system] in system.macDidWake() }
+        systemMonitor.start()
+    }
+
     @objc private func toggleKeepAwake() {
         guard let keepAwake else { return }
         if keepAwake.isOn { keepAwake.stop() } else { keepAwake.start() }
@@ -377,6 +398,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sample.tag = index
         }
         menu.addItem(withTitle: "Battery Peek", action: nil, keyEquivalent: "").submenu = batteryPeeks
+        let systemWarnings = NSMenu()
+        for (index, name) in SystemActivity.sampleNames.enumerated() {
+            let sample = systemWarnings.addItem(withTitle: name, action: #selector(showSystemWarning(_:)),
+                                                keyEquivalent: "")
+            sample.target = self
+            sample.tag = index
+        }
+        menu.addItem(withTitle: "System Warning", action: nil, keyEquivalent: "").submenu = systemWarnings
         let item = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
         item.submenu = menu
         return item
@@ -395,6 +424,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// For trying each battery peek on the notch without draining the battery.
     @objc private func showBatteryPeek(_ sender: NSMenuItem) {
         battery.showSample(sender.tag)
+    }
+
+    /// For trying each system warning on the notch without heating the Mac or filling its memory. A sample lasts a
+    /// moment: nothing real cools down after it, so the island then goes back to how the Mac really is.
+    @objc private func showSystemWarning(_ sender: NSMenuItem) {
+        system.showSample(sender.tag)
+        systemSampleEnd?.cancel()
+        systemSampleEnd = Task { [systemMonitor] in
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            systemMonitor.reportNow()
+        }
     }
 
     @objc private func toggleDemoActivity(_ sender: NSMenuItem) {
@@ -421,12 +462,13 @@ extension AppDelegate: NSMenuItemValidation {
 extension ActivityCenter {
     /// Registers Jambul's own activities, for the app, its previews and its tests alike. The order they register in is
     /// the order of the open island's tabs and of the cards on Home: Home first, where the island opens as Jambul
-    /// starts, then the usage limits, coding sessions, Keep Awake and the timer. The battery has no tab, so its
-    /// card comes last on Home. Between live activities of the same priority, the one registered first also takes the
-    /// right beside the notch.
+    /// starts, then the usage limits, coding sessions, Keep Awake and the timer. The system warnings and the battery
+    /// have no tab, and the battery's card comes last on Home. Between live activities of the same priority, the one
+    /// registered first also takes the right beside the notch.
     func registerJambulsActivities(home: HomeActivity, usage: UsageActivity, agent: AgentActivity,
-                                   keepAwake: KeepAwakeActivity, timer: TimerActivity, battery: BatteryActivity) {
-        let inOrder: [any IslandActivity] = [home, usage, agent, keepAwake, timer, battery]
+                                   keepAwake: KeepAwakeActivity, timer: TimerActivity, system: SystemActivity,
+                                   battery: BatteryActivity) {
+        let inOrder: [any IslandActivity] = [home, usage, agent, keepAwake, timer, system, battery]
         for activity in inOrder { register(activity) }
     }
 }

@@ -30,7 +30,8 @@ final class OpenIslandTests {
         let battery = BatteryActivity(activities: activities)
         let usage = UsageActivity(activities: activities)
         activities.registerJambulsActivities(home: home, usage: usage, agent: AgentActivity(activities: activities),
-                                             keepAwake: keepAwake, timer: timer, battery: battery)
+                                             keepAwake: keepAwake, timer: timer,
+                                             system: SystemActivity(activities: activities), battery: battery)
         if everyCard {
             battery.update(PowerState(percent: 76, isOnExternalPower: false))
             usage.enabled = [.claude]
