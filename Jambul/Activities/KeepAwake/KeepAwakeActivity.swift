@@ -98,20 +98,20 @@ final class KeepAwakeActivity: IslandActivity {
         Logger.activities.notice("keep awake on\(untilAgentsFinish ? " until agents finish" : "", privacy: .public)")
     }
 
-    /// Jambul stopped following Claude Code's sessions: it stays on, now until the owner turns it off.
+    /// Jambul stopped following coding sessions: it stays on, now until the owner turns it off.
     func stopWaitingForAgents() {
         guard untilAgentsFinish else { return }
         untilAgentsFinish = false
         defaults.removeObject(forKey: Self.untilAgentsFinishKey)
     }
 
-    /// Claude Code's last working session finished its turn: off, if it was on only until then.
-    func agentsFinished() {
+    /// The last working coding session finished its turn, in `provider`'s tool: off, if it was on only until then.
+    func agentsFinished(_ provider: UsageProvider) {
         guard isOn, untilAgentsFinish else { return }
         Logger.activities.notice("keep awake off, agents finished")
         activities?.peek(Peek(symbol: "eye.slash.fill", tint: tint, title: String(localized: "Keep Awake off"),
-                              detail: String(localized: "Claude Code finished"), duration: Self.offPeekDuration,
-                              source: id, motion: .smilingEyes))
+                              detail: String(localized: "\(provider.sessionName) finished"),
+                              duration: Self.offPeekDuration, source: id, motion: .smilingEyes))
         stop(.smile)
     }
 

@@ -54,7 +54,7 @@ struct AgentActivityTests {
                                   frontmostApp: { [clock] in clock.frontmost },
                                   readTranscript: { [transcript] in transcript.read($0) },
                                   quietCheck: quietCheck, quietRecheck: quietRecheck, completionWindow: .zero)
-        agent.onAllFinished = { [inbox] in inbox.finished += 1 }
+        agent.onAllFinished = { [inbox] _ in inbox.finished += 1 }
         return agent
     }
 
@@ -118,6 +118,19 @@ struct AgentActivityTests {
         #expect(agent.liveSession?.state == .needsYou(isQuestion: true))
         #expect(inbox.peeks.last?.title == "Asks you · Jambul")
         agent.receive(event(.toolRan(failed: false), tool: "AskUserQuestion"))
+        #expect(agent.liveSession?.state == .working)
+    }
+
+    /// Claude Code asks permission to show its own questions too, a few milliseconds after the question's hook
+    /// (measured), without a tool call id: the session still asks rather than needs a permission.
+    @Test func aQuestionStaysAQuestionWhenItsPermissionRequestArrives() {
+        let agent = makeAgent()
+        agent.receive(event(.prompt))
+        agent.receive(event(.toolWillRun, tool: "AskUserQuestion", call: "q1", summary: "Asking you"))
+        agent.receive(event(.permission, tool: "AskUserQuestion", summary: "Asking you"))
+        #expect(agent.liveSession?.state == .needsYou(isQuestion: true))
+        #expect(inbox.peeks.map(\.title) == ["Asks you · Jambul"])
+        agent.receive(event(.toolRan(failed: false), tool: "AskUserQuestion", call: "q1"))
         #expect(agent.liveSession?.state == .working)
     }
 
@@ -391,7 +404,7 @@ struct AgentActivityTests {
     @Test func keepAwakeHearsBeforeTheTurnIsAnnounced() {
         let agent = makeAgent()
         clock.frontmost = "com.apple.Safari"
-        agent.onAllFinished = { [inbox, activities] in
+        agent.onAllFinished = { [inbox, activities] _ in
             inbox.finished += 1
             activities.peek(Peek(symbol: "eye.slash.fill", tint: .cyan, title: "Keep Awake off", source: "keepAwake"))
         }

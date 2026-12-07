@@ -219,7 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startAgent(keepAwake: KeepAwakeActivity) {
         agent.onConnect = { [weak self] in self?.settings.show(.aiTools) }
-        agent.onAllFinished = { [weak keepAwake] in keepAwake?.agentsFinished() }
+        agent.onAllFinished = { [weak keepAwake] provider in keepAwake?.agentsFinished(provider) }
         agent.onMonitoringLost = { [weak keepAwake] in keepAwake?.stopWaitingForAgents() }
         keepAwake.agentsAreWorking = { [agent] in agent.isLive }
         codexSessions.onUpdate = { [agent] in agent.receive($0) }

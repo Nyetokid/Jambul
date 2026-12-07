@@ -91,6 +91,8 @@ final class AgentActivity: IslandActivity {
     /// A session whose turn ended this long ago, with no hook since, is forgotten: its terminal was closed without
     /// Claude Code saying the session ended.
     static let forgetAfter: TimeInterval = 8 * 3_600
+    /// The tool Claude Code asks the owner a question with.
+    static let questionTool = "AskUserQuestion"
 
     let id = "agent"
     var title: String { String(localized: "Sessions") }
@@ -123,8 +125,8 @@ final class AgentActivity: IslandActivity {
 
     /// Asks for the hooks to be connected, from the tab.
     @ObservationIgnored var onConnect: (@MainActor () -> Void)?
-    /// Called as the last working session finishes, for Keep Awake.
-    @ObservationIgnored var onAllFinished: (@MainActor () -> Void)?
+    /// Called as the last working session finishes, for Keep Awake, with the tool whose turn ended last.
+    @ObservationIgnored var onAllFinished: (@MainActor (UsageProvider) -> Void)?
     /// Losing a source is different from finishing its work.
     @ObservationIgnored var onMonitoringLost: (@MainActor () -> Void)?
 
@@ -215,7 +217,7 @@ final class AgentActivity: IslandActivity {
             session.editedFiles = []
             session.commands = 0
         case .toolWillRun:
-            if event.toolName == "AskUserQuestion" {
+            if event.toolName == Self.questionTool {
                 recordRequest(AgentRequest(tool: event.toolName, summary: event.toolSummary, at: date,
                                             agentID: event.agentID, isQuestion: true), on: &session)
                 session.state = .needsYou(isQuestion: true)
@@ -234,9 +236,11 @@ final class AgentActivity: IslandActivity {
                 session.step = event.toolSummary ?? session.step
             }
         case .permission:
+            // Claude Code asks permission to show its own questions too: those stay questions.
+            let isQuestion = event.toolName == Self.questionTool
             recordRequest(AgentRequest(tool: event.toolName, summary: event.toolSummary, at: date,
-                                        agentID: event.agentID, isQuestion: false), on: &session)
-            session.state = .needsYou(isQuestion: false)
+                                        agentID: event.agentID, isQuestion: isQuestion), on: &session)
+            session.state = .needsYou(isQuestion: isQuestion)
             session.step = event.toolSummary ?? session.step
         case .notification(let type):
             switch type {
@@ -268,7 +272,7 @@ final class AgentActivity: IslandActivity {
             session.turnEndedAt = date
             session.reply = event.error
         case .sessionEnd:
-            end(sessionID, wasActive: wasActive)
+            end(sessionID, provider: session.provider, wasActive: wasActive)
             return
         }
         // A turn can also start without a prompt, like when a background task the agent waits on ends.
@@ -285,7 +289,7 @@ final class AgentActivity: IslandActivity {
         // Keep Awake hears first: its peek saying it turned off gives way to the one saying how the turn ended, which
         // matters more, while the eye leaving the notch still shows it.
         finishIfDone(wasActive: wasActive, turnEnded: !session.isActive && Self.isActive(before)
-                     || event.kind == .stop || event.kind == .stopFailure)
+                     || event.kind == .stop || event.kind == .stopFailure, provider: session.provider)
         if before != session.state {
             Logger.activities.notice("agent: \(Self.logName(before), privacy: .public) → \(Self.logName(session.state), privacy: .public)")
             announce(session, after: before)
@@ -306,7 +310,7 @@ final class AgentActivity: IslandActivity {
            update.kind == .prompted || update.kind == .working { return }
         if update.kind == .closed {
             lastUpdates[id] = update.date
-            if let existing { end(id, wasActive: isLive, turnEnded: existing.isActive) }
+            if let existing { end(id, provider: existing.provider, wasActive: isLive, turnEnded: existing.isActive) }
             return
         }
         guard existing != nil || update.kind == .opened || update.kind == .prompted || update.kind == .working
@@ -353,7 +357,7 @@ final class AgentActivity: IslandActivity {
         let wasActive = isLive
         if existing != session { sessions[id] = session }
         if (update.kind.endsTurn || update.kind == .idle), before != session.state, existing?.turnEndedAt == nil {
-            finishIfDone(wasActive: wasActive, turnEnded: true)
+            finishIfDone(wasActive: wasActive, turnEnded: true, provider: update.provider)
         }
         if session.state == .unavailable, Self.isActive(before) { onMonitoringLost?() }
         if before != session.state {
@@ -425,12 +429,12 @@ final class AgentActivity: IslandActivity {
 
     // MARK: - Private
 
-    private func end(_ id: String, wasActive: Bool, turnEnded: Bool = true) {
+    private func end(_ id: String, provider: UsageProvider, wasActive: Bool, turnEnded: Bool = true) {
         if sessions[id]?.needsYou == true { activities?.resolvePeek(from: self.id, topic: id) }
         quietTasks.removeValue(forKey: id)?.cancel()
         sessions[id] = nil
         Logger.activities.notice("agent: session ended")
-        finishIfDone(wasActive: wasActive, turnEnded: turnEnded)
+        finishIfDone(wasActive: wasActive, turnEnded: turnEnded, provider: provider)
     }
 
     /// Forgets sessions whose turn ended long ago, checked as hooks arrive rather than on a timer.
@@ -561,9 +565,9 @@ final class AgentActivity: IslandActivity {
 
     /// Tells Keep Awake once no session works any more: as the last one finishes, and also when a turn ends with none
     /// working that Jambul knew of, as after a relaunch, when it only hears of a session as its turn ends.
-    private func finishIfDone(wasActive: Bool, turnEnded: Bool) {
+    private func finishIfDone(wasActive: Bool, turnEnded: Bool, provider: UsageProvider) {
         guard !isLive, wasActive || turnEnded else { return }
-        onAllFinished?()
+        onAllFinished?(provider)
     }
 
     /// Reads the transcript of a session that fell quiet mid-turn, once it has been quiet for `quietCheck`, and again
@@ -603,7 +607,7 @@ final class AgentActivity: IslandActivity {
         sessions[id] = session
         quietTasks[id] = nil
         Logger.activities.notice("agent: \(Self.logName(before), privacy: .public) → stopped, \(stale ? "quiet" : "interrupted", privacy: .public)")
-        finishIfDone(wasActive: wasActive, turnEnded: true)
+        finishIfDone(wasActive: wasActive, turnEnded: true, provider: session.provider)
         announce(session, after: before)
         return true
     }
