@@ -60,20 +60,23 @@ struct PeekContent: View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
                 PeekIcon(peek: peek)
+                // The detail sits on the title's line, so the second line has the peek's whole width.
                 VStack(alignment: .leading, spacing: 2) {
-                    title
-                        .font(.system(size: 13, weight: .semibold))
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        title
+                            .font(.system(size: 13, weight: .semibold))
+                        Spacer(minLength: 8)
+                        if let detail = peek.detail {
+                            Text(detail)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     if let subtitle = peek.subtitle {
                         Text(subtitle)
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
-                }
-                Spacer(minLength: 8)
-                if let detail = peek.detail {
-                    Text(detail)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
                 }
             }
             if let progress = peek.progress {

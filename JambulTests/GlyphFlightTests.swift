@@ -30,7 +30,8 @@ final class GlyphFlightTests {
         let keepAwake = KeepAwakeActivity(activities: activities, defaults: defaults, bootSession: nil, holdsScreen: false)
         activities.registerJambulsActivities(home: home, usage: UsageActivity(activities: activities),
                                              agent: AgentActivity(activities: activities), keepAwake: keepAwake,
-                                             timer: timer, battery: BatteryActivity(activities: activities))
+                                             timer: timer, system: SystemActivity(activities: activities),
+                                             battery: BatteryActivity(activities: activities))
         timer.start(.seconds(25 * 60))
         timer.pause()
         return timer

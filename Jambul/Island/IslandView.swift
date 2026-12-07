@@ -157,7 +157,8 @@ private func previewActivities(timer running: Bool = false, keepAwake on: Bool =
     let battery = BatteryActivity(activities: activities)
     let usage = UsageActivity(activities: activities)
     activities.registerJambulsActivities(home: home, usage: usage, agent: AgentActivity(activities: activities),
-                                         keepAwake: keepAwake, timer: timer, battery: battery)
+                                         keepAwake: keepAwake, timer: timer,
+                                         system: SystemActivity(activities: activities), battery: battery)
     if running { timer.start(.seconds(25 * 60)) }
     if on { keepAwake.start(since: .now.addingTimeInterval(-65 * 60)) } else { keepAwake.stop() }
     battery.update(PowerState(percent: 76, isOnExternalPower: false))

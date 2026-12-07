@@ -25,7 +25,7 @@ enum SettingsLayout {
     static let width: CGFloat = 460
 }
 
-/// How Jambul starts, how the island answers the pointer, and what a timer sounds like.
+/// How Jambul starts, how the island answers the pointer, what a timer sounds like, and whether it warns about the Mac.
 struct GeneralSettingsView: View {
     @Bindable var preferences: Preferences
     @Bindable var loginItem: LoginItem
@@ -104,6 +104,13 @@ struct GeneralSettingsView: View {
                 }
                 .onChange(of: preferences.timerSound) { _, sound in
                     Feedback.play(sound)
+                }
+            }
+            Section("Mac") {
+                Toggle(isOn: $preferences.warnsAboutSystem) {
+                    SettingsLabel(
+                        "Warnings", symbol: "thermometer.medium",
+                        detail: Text("When your Mac runs hot, works hard for ten minutes, or runs low on memory."))
                 }
             }
         }

@@ -66,6 +66,11 @@ final class Preferences {
         didSet { save(agentProviders.map(\.rawValue).sorted(), for: .agentProviders) }
     }
 
+    /// Whether the island warns when the Mac runs hot, works hard for a long while, or runs low on memory.
+    var warnsAboutSystem: Bool {
+        didSet { save(warnsAboutSystem, for: .warnsAboutSystem) }
+    }
+
     /// Called after any setting changes.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
@@ -89,11 +94,12 @@ final class Preferences {
         agentProviders = defaults.stringArray(forKey: Key.agentProviders.rawValue)
             .map { Set($0.compactMap(UsageProvider.init(rawValue:))) }
             ?? (defaults.bool(forKey: Key.showsAgentSessions.rawValue) ? [.claude] : [])
+        warnsAboutSystem = defaults.object(forKey: Key.warnsAboutSystem.rawValue) as? Bool ?? true
     }
 
     private enum Key: String {
         case hoverSpeed, hapticTaps, hidesInFullScreen, timerSound, usageProviders, claudeStatusLineAgreed
-        case agentProviders, showsAgentSessions
+        case agentProviders, showsAgentSessions, warnsAboutSystem
     }
 
     private func save(_ value: Any, for key: Key) {
