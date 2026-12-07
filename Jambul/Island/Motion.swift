@@ -120,15 +120,26 @@ enum Motion {
             removal: .opacity.animation(.easeIn(duration: 0.1)))
     }
 
-    /// A number rolling to its new value, like a usage percentage or the battery's charge, and a symbol trading places
-    /// with another, like pause with play. Only as the value changes, so nothing moves at rest.
+    /// A value changing, like a usage percentage taking a new color, and a symbol trading places with another, like
+    /// pause with play. Only as the value changes, so nothing moves at rest.
     static var valueChange: Animation {
-        reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.4, bounce: 0)
+        reduceMotion ? .easeInOut(duration: 0.15) : .spring(valueSpring)
     }
 
-    /// How a number changes: its digits roll toward `value`, or simply swap with Reduce Motion.
-    static func numberTransition(value: Double) -> ContentTransition {
-        reduceMotion ? .identity : .numericText(value: value)
+    private nonisolated static let valueSpring = Spring(duration: 0.4, bounce: 0)
+
+    /// A number's changed digits rolling to their new value (`RollingNumber`), on the same spring as `valueChange`:
+    /// each new digit comes up from below as the number grows, or down from above as it falls, while the old one
+    /// leaves the other way, both faded and blurred on the way.
+    enum Digits {
+        static let roll = valueSpring
+        /// The spring stops just short of its target, so the digits then rest exactly in place for a few frames.
+        static let rest: TimeInterval = 0.05
+        /// How far a digit travels, as a share of its height.
+        static let travel: CGFloat = 0.6
+        static let blur: CGFloat = 3
+        /// Room around the number for a digit on its way: its travel and blur at the largest size that rolls (20 pt).
+        static let room: CGFloat = 20
     }
 
     /// One glyph giving way to another in the same spot, like a session's ring to its check mark.

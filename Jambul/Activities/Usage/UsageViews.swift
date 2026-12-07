@@ -125,9 +125,8 @@ private struct UsageHomeCard: View {
 
     @ViewBuilder private func percent(_ provider: UsageProvider, now: Date) -> some View {
         if let used = activity.readings[provider]?.fullest(at: now)?.used(at: now) {
-            Text(UsageActivity.percentText(used))
+            RollingNumber(UsageActivity.percentText(used), value: used, keeping: .leading)
                 .foregroundStyle(used >= 0.8 ? UsageActivity.color(for: used, provider: provider) : .white)
-                .contentTransition(Motion.numberTransition(value: used))
                 .animation(Motion.valueChange, value: UsageActivity.percentText(used))
         } else {
             Text(verbatim: "—")
@@ -190,11 +189,10 @@ private struct UsageColumn: View {
                 Spacer(minLength: 4)
                 if showsTotal, let fullest {
                     let used = fullest.used(at: now)
-                    Text(UsageActivity.percentText(used))
+                    RollingNumber(UsageActivity.percentText(used), value: used, keeping: .trailing)
                         .font(.system(size: 20, weight: .semibold, design: .rounded))
                         .foregroundStyle(used >= 0.8 ? UsageActivity.color(for: used, provider: provider) : .white)
                         .monospacedDigit()
-                        .contentTransition(Motion.numberTransition(value: used))
                         .animation(Motion.valueChange, value: UsageActivity.percentText(used))
                         .offset(y: appeared || reduceMotion ? 0 : Motion.Usage.riseFrom)
                         .opacity(appeared ? 1 : 0)
@@ -300,11 +298,10 @@ private struct UsageBar: View {
                     }
             }
             .frame(height: 4)
-            Text(UsageActivity.percentText(used))
+            RollingNumber(UsageActivity.percentText(used), value: used, keeping: .trailing)
                 .frame(width: 28, alignment: .trailing)
                 .foregroundStyle(used >= 0.8 ? color : .secondary)
                 .monospacedDigit()
-                .contentTransition(Motion.numberTransition(value: used))
                 .animation(Motion.valueChange, value: UsageActivity.percentText(used))
         }
         .font(.system(size: 10, weight: .semibold))
