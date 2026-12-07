@@ -57,14 +57,14 @@ final class KeepAwakeActivityTests {
         #expect(keepAwake.isOn)
     }
 
-    // MARK: Until Claude Code finishes
+    // MARK: Until coding sessions finish
 
     @Test func onUntilAgentsFinishItTurnsOffAsTheyDo() async throws {
         // Its eyes take far longer to close with a smile than plainly here, so a plain closing would show.
         let keepAwake = makeKeepAwake(closingTime: { $0 == .plain ? .milliseconds(50) : .seconds(60) })
         keepAwake.start(untilAgentsFinish: true)
         #expect(keepAwake.untilAgentsFinish)
-        keepAwake.agentsFinished()
+        keepAwake.agentsFinished(.claude)
         #expect(!keepAwake.isOn)
         #expect(peeks.list.map(\.title) == ["Keep Awake off"])
         #expect(peeks.list.first?.detail == "Claude Code finished")
@@ -99,10 +99,20 @@ final class KeepAwakeActivityTests {
         #expect(keepAwake.isOn)
     }
 
+    /// Codex and Antigravity sessions turn it off too, and its peek names the tool that finished.
+    @Test func itsPeekNamesTheToolThatFinished() {
+        for provider in [UsageProvider.codex, .antigravity] {
+            let keepAwake = makeKeepAwake()
+            keepAwake.start(untilAgentsFinish: true)
+            keepAwake.agentsFinished(provider)
+        }
+        #expect(peeks.list.map(\.detail) == ["Codex finished", "Antigravity finished"])
+    }
+
     @Test func turnedOnPlainlyItStaysOnWhenAgentsFinish() {
         let keepAwake = makeKeepAwake()
         keepAwake.start()
-        keepAwake.agentsFinished()
+        keepAwake.agentsFinished(.claude)
         #expect(keepAwake.isOn)
         #expect(peeks.list.isEmpty)
     }
@@ -123,7 +133,7 @@ final class KeepAwakeActivityTests {
         keepAwake.start(untilAgentsFinish: true)
         keepAwake.stopWaitingForAgents()
         #expect(!keepAwake.untilAgentsFinish)
-        keepAwake.agentsFinished()
+        keepAwake.agentsFinished(.claude)
         #expect(keepAwake.isOn)
         #expect(!makeKeepAwake().untilAgentsFinish)
     }

@@ -7,9 +7,9 @@ struct AgentSessionsTests {
     @Test func providersWithTheSameSessionIDKeepTheirOwnRequestsAndWork() {
         let center = ActivityCenter()
         let agent = AgentActivity(activities: center)
-        var finished = 0
+        var finished: [UsageProvider] = []
         var withdrawn: [String?] = []
-        agent.onAllFinished = { finished += 1 }
+        agent.onAllFinished = { finished.append($0) }
         center.onWithdrawPeeks = { _, topic in withdrawn.append(topic) }
         agent.receive(AgentEvent(kind: .prompt, session: "same"))
         agent.receive(update(.codex, .approval, turn: "c1"))
@@ -22,9 +22,10 @@ struct AgentSessionsTests {
         agent.forgetSessions(from: .codex)
         #expect(agent.activeCount == 2)
         agent.receive(AgentEvent(kind: .sessionEnd, session: "same"))
-        #expect(finished == 0)
+        #expect(finished.isEmpty)
+        // Keep Awake hears which tool finished last, to name it.
         agent.receive(update(.antigravity, .interrupted))
-        #expect(finished == 1)
+        #expect(finished == [.antigravity])
     }
 
     @Test func anOldTurnCannotResolveTheCurrentRequest() {

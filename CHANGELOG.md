@@ -6,6 +6,8 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ### Fixed
 - Jambul's memory no longer grows each time a usage or battery number rolls to a new value.
+- A question from Claude Code shows a question mark beside the notch and in Sessions, not a raised hand.
+- Keep Awake's off peek names the tool whose session finished, not always Claude Code.
 
 ## [0.7.0] - 2026-11-25
 Jambul gets its own icon and its own symbols for AI tools, and stops checking Antigravity usage.
