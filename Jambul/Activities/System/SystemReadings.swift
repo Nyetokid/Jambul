@@ -68,26 +68,64 @@ enum SystemReadings {
         return Ticks(busy: busy, total: busy &+ idle)
     }
 
+    // MARK: - Disk
+
+    /// The startup disk's room in bytes: what Finder calls available, which counts what macOS can clear on its own.
+    struct Disk: Equatable, Sendable {
+        var free: Int64
+        var total: Int64
+
+        /// How full the disk is, from 0 to 1.
+        var usedFraction: Double { total > 0 ? min(max(1 - Double(free) / Double(total), 0), 1) : 0 }
+    }
+
+    /// About 40 ms the first time (measured), so not too often.
+    static func disk() -> Disk? {
+        let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]
+        guard let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: keys),
+              let free = values.volumeAvailableCapacityForImportantUsage,
+              let total = values.volumeTotalCapacity else { return nil }
+        return Disk(free: free, total: Int64(total))
+    }
+
     // MARK: - Temperature
 
-    /// The hottest of the CPU's die sensors, in °C. They are read through IOKit's HID event system, which is private,
-    /// so its functions are looked up at run time; without them, or on a Mac without such sensors, this is nil. A read
-    /// takes about 17 ms on a MacBook Air M2 (measured), so keep it off the main actor.
+    /// The hottest of the CPU's die sensors, in °C, or nil without them (`TemperatureSensors`).
     static func cpuTemperature() -> Double? {
-        guard let hid = HIDSensors.shared,
-              let client = hid.create(kCFAllocatorDefault)?.takeRetainedValue() else { return nil }
-        // Apple's vendor page, temperature sensors.
-        hid.setMatching(client, ["PrimaryUsagePage": 0xff00, "PrimaryUsage": 5] as CFDictionary)
-        guard let services = hid.copyServices(client)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
-        // The services only work while their client lives: released early, reading them crashed (measured).
-        return withExtendedLifetime(client) {
+        TemperatureSensors()?.hottest()
+    }
+
+    /// The CPU's die sensors, found once and then read as often as needed. They are read through IOKit's HID event
+    /// system, which is private, so its functions are looked up at run time; without them, or on a Mac without such
+    /// sensors, there are none. Reading all 16 takes about 17 ms on a MacBook Air M2 (measured), so keep it off the
+    /// main actor.
+    final class TemperatureSensors {
+        private let hid: HIDSensors
+        /// The sensors only work while their client lives: released early, reading them crashed (measured).
+        private let client: CFTypeRef
+        private let dies: [CFTypeRef]
+
+        init?() {
+            guard let hid = HIDSensors.shared,
+                  let client = hid.create(kCFAllocatorDefault)?.takeRetainedValue() else { return nil }
+            // Apple's vendor page, temperature sensors.
+            hid.setMatching(client, ["PrimaryUsagePage": 0xff00, "PrimaryUsage": 5] as CFDictionary)
+            let services = hid.copyServices(client)?.takeRetainedValue() as? [CFTypeRef] ?? []
+            let dies = services.filter {
+                (hid.copyProperty($0, "Product" as CFString)?.takeRetainedValue() as? String)?.contains("tdie") == true
+            }
+            guard !dies.isEmpty else { return nil }
+            self.hid = hid
+            self.client = client
+            self.dies = dies
+        }
+
+        func hottest() -> Double? {
             var hottest: Double?
-            for service in services {
-                guard let name = hid.copyProperty(service, "Product" as CFString)?.takeRetainedValue() as? String,
-                      name.contains("tdie"),
-                      let event = hid.copyEvent(service, Self.temperatureEvent, 0, 0)?.takeRetainedValue()
+            for die in dies {
+                guard let event = hid.copyEvent(die, SystemReadings.temperatureEvent, 0, 0)?.takeRetainedValue()
                 else { continue }
-                let value = hid.floatValue(event, Int32(Self.temperatureEvent << 16))
+                let value = hid.floatValue(event, Int32(SystemReadings.temperatureEvent << 16))
                 // A sensor that isn't ready reads 0 or below.
                 if value > 0, value < 150 { hottest = max(hottest ?? value, value) }
             }
@@ -96,10 +134,10 @@ enum SystemReadings {
     }
 
     /// `kIOHIDEventTypeTemperature`.
-    private static let temperatureEvent: Int64 = 15
+    fileprivate static let temperatureEvent: Int64 = 15
 
     /// IOKit's private functions for reading HID sensors, looked up once.
-    private struct HIDSensors: Sendable {
+    fileprivate struct HIDSensors: Sendable {
         typealias Create = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
         typealias SetMatching = @convention(c) (CFTypeRef, CFDictionary) -> Void
         typealias CopyServices = @convention(c) (CFTypeRef) -> Unmanaged<CFArray>?
@@ -143,20 +181,36 @@ enum SystemReadings {
     /// other users' processes, like WindowServer, to itself. Only one that kept at least a quarter of a core busy
     /// counts, so that while the load is in those others no idle app is named for it.
     static func busiestApp(over interval: Duration) async -> App? {
-        let before = processes(named: false)
+        let before = cpuTimes()
         let start = ContinuousClock.now
         try? await Task.sleep(for: interval)
-        let elapsed = ContinuousClock.now - start
-        var apps: [String: UInt64] = [:]
-        for (pid, now) in processes(named: true) {
-            guard let then = before[pid], now.cpu >= then.cpu else { continue }
-            apps[now.app, default: 0] += now.cpu - then.cpu
-        }
-        guard let busiest = heaviest(apps) else { return nil }
-        return seconds(fromMachTime: busiest.amount) >= elapsed / .seconds(1) / 4 ? busiest : nil
+        return busiestApp(from: before, to: cpuTimes(), over: (ContinuousClock.now - start) / .seconds(1))
     }
 
-    private static func seconds(fromMachTime machTime: UInt64) -> Double {
+    /// The app that used the most CPU between two readings of `cpuTimes()` taken `elapsed` seconds apart, its
+    /// processes added up, if it kept at least a quarter of a core busy. Only processes that did use the CPU are named.
+    /// One that started in between used all its CPU time in between: a build's short compiler jobs count for Xcode.
+    static func busiestApp(from before: [pid_t: UInt64], to after: [pid_t: UInt64], over elapsed: Double,
+                           naming name: (pid_t) -> String = SystemReadings.appName(of:)) -> App? {
+        var apps: [String: UInt64] = [:]
+        for (pid, now) in after {
+            let then = before[pid] ?? 0
+            guard now > then else { continue }
+            let app = name(pid)
+            // A process that ended in between has no name left.
+            guard !app.isEmpty else { continue }
+            apps[app, default: 0] += now - then
+        }
+        guard let busiest = heaviest(apps) else { return nil }
+        return seconds(fromMachTime: busiest.amount) >= elapsed / 4 ? busiest : nil
+    }
+
+    /// CPU time so far, in Mach time units, of each of the owner's processes that Jambul may read.
+    static func cpuTimes() -> [pid_t: UInt64] {
+        processes(named: false).mapValues(\.cpu)
+    }
+
+    static func seconds(fromMachTime machTime: UInt64) -> Double {
         var timebase = mach_timebase_info_data_t()
         guard mach_timebase_info(&timebase) == KERN_SUCCESS, timebase.denom > 0 else { return 0 }
         return Double(machTime) * Double(timebase.numer) / Double(timebase.denom) / 1e9
@@ -209,7 +263,7 @@ enum SystemReadings {
         return result
     }
 
-    private static func appName(of pid: pid_t) -> String {
+    static func appName(of pid: pid_t) -> String {
         var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         if proc_pidpath(pid, &path, UInt32(path.count)) > 0,
            let name = appName(path: String(decoding: path.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) },

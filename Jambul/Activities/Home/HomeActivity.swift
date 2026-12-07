@@ -69,9 +69,18 @@ struct HomeCardContent<Glyph: View, Value: View>: View {
             value
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit()
-            label
+            // A label that shrinks to fit keeps its line's full height and baseline, so it and the value above it stay
+            // level with the other cards'. Shrunk, it took less height and pushed the value down a few points
+            // (measured).
+            Text(verbatim: " ")
                 .font(HomeCardStyle.labelFont)
-                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .hidden()
+                .overlay(alignment: .leadingFirstTextBaseline) {
+                    label
+                        .font(HomeCardStyle.labelFont)
+                        .foregroundStyle(.secondary)
+                }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.75)
