@@ -4,6 +4,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+Jambul keeps an eye on your Mac: a System tab, and warnings when it runs hot, works hard or runs low on memory.
+
 ### Added
 - Peeks warn when your Mac runs hot, works hard for ten minutes, or runs low on memory, naming the app using the most.
 - A System tab shows your Mac's temperature, memory, CPU load and free disk space, and which app uses the most CPU while it's busy.
@@ -132,7 +135,8 @@ The first public release.
 - Day and time beside the notch while a full-screen app hides the menu bar, written as the locale writes them and shortened where a 12-hour clock needs the room, and an option to hide the island in full screen.
 - Settings: open at login, hover speed, haptic taps and the timer's sound.
 
-[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Nyetokid/Jambul/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Nyetokid/Jambul/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/Nyetokid/Jambul/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/Nyetokid/Jambul/compare/v0.6.0...v0.6.1
