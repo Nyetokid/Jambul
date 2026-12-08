@@ -29,6 +29,7 @@ Hover opens the island after a short intent delay, leaving closes it, and a clic
 - Must-see news about something the island doesn't show (when open, anything but the chosen tab) waits however long the island stays open. Home's cards don't count as showing it: they don't say what happened.
 - A peek marked `mustBeSeen` ("Timer done", low battery) also waits while nobody can see the island (display asleep, screen locked), and comes out even while the island is hidden for a full-screen app. Other peeks are dropped then.
 - Waiting peeks stand in one line, must-see first. No other activity's peek cuts a must-see one short, and a newer peek from the same activity (`Peek.source`) replaces its own.
+- News that isn't must-see but shouldn't be lost asks `ActivityCenter.canShowPeeks` before it goes, and otherwise waits for `peeksCanShowAgain`. The island calls that a turn after it can show peeks again (unlocked, display awake, no longer hidden for full screen), once waiting must-see news is out, so the news follows it.
 
 ## Motion and drawing
 - Every animation parameter lives in `Island/Motion.swift`. Views don't define their own springs.
@@ -82,6 +83,14 @@ Hover opens the island after a short intent delay, leaving closes it, and a clic
 
 ## Sleep
 Anything due while the Mac sleeps waits for `NSWorkspace.didWakeNotification` before it shows or sounds. `Task.sleep` counts sleep time and can fire in a dark wake, with the display off and no audio; `didWake` only comes on a full wake.
+
+## Version check
+- Once a day `UpdateCheck` asks jambul.web.id whether a newer version is out (`/v1/check`), and says "Jambul x.y.z is out" in a peek and as the menu's first item. The site counts the checks to know how many Macs use Jambul.
+- The request names Jambul's and macOS's versions, the UTC day it counts for, and three flags: the install's first check ever, of the ISO week, and of the month. They're worked out from the day of the last counted check, the only thing kept, so counting installs and Macs in a week or a month needs no identifier. The site counts a check on the day it names (if that's today or yesterday), so one that waited for the network past midnight isn't counted twice. It looks up the country from the address and keeps only daily counts. The headers are the same for every Mac.
+- It checks as Jambul opens, as the Mac wakes (`didWake`) and as the date changes (`NSCalendarDayChanged`), at most once per UTC day, with no timer. A check that fails waits for the next of these, or goes again at once if one came while it was out. One the site refuses (a 4xx other than 429) waits for the next day. Its session waits for a network that isn't up yet, as just after logging in, instead of failing.
+- The daily check mostly runs as the Mac wakes, to its lock screen, where the island drops a peek that isn't must-see. So "is out" waits while the island can't show it (`ActivityCenter.canShowPeeks`) and comes out once it can (`peeksCanShowAgain`), then again each day until it has been seen.
+- On by default. `defaults write com.debikurnia.Jambul checksForUpdates -bool false` (or `0`, or `NO`) turns it off, and Jambul then makes no network connection of its own; the menu item goes as the menu next opens. A must-see peek says once, to new and updated installs alike, that Jambul checks daily: nothing cuts it short, so an "is out" sent with it follows it.
+- Debug builds check only when `JAMBUL_CHECK_URL` points at a test server, and keep what they learn in a defaults domain of their own (`com.debikurnia.Jambul.check-trial`). The tests fake the site. Neither is ever counted.
 
 ## Geometry
 - The notch can sit on a half point (x = 645.5 on a 13-inch MacBook Air), while AppKit snaps window origins down to whole points. So panels are framed on whole points, and the notch shape is placed inside them (`NotchGeometry.panelFrame`, `hotZoneFrame`).

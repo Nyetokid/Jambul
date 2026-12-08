@@ -129,6 +129,9 @@ final class IslandModel {
     /// Set when the display sleeps or the screen locks, until someone can see the island again. Taken at its word, since
     /// what `canBeSeen` reads can lag behind the notification.
     @ObservationIgnored private var isOutOfSight = false
+    /// Whether peeks that aren't must-see could show at the last change of visibility, to tell the activities once they
+    /// can again.
+    @ObservationIgnored private var peeksCouldShow = true
     /// Set when the open island's content changes, until the next fresh click. The rest of a double click begun before
     /// was aimed at what was there before, like the second click on "25 min" landing on the timer that replaced it.
     @ObservationIgnored private var pressesAimAtOldContent = false
@@ -149,8 +152,12 @@ final class IslandModel {
         activities.onPeek = { [weak self] in self?.show($0) }
         activities.onWithdrawPeeks = { [weak self] in self?.withdrawPeeks(from: $0, topic: $1) }
         activities.onResolvePeek = { [weak self] in self?.resolvePeek(from: $0, topic: $1) }
+        activities.onCanShowPeeks = { [weak self] in self?.peeksCanShow ?? true }
         updateTurns()
     }
+
+    /// Whether a peek that isn't must-see would show now: `show(_:)` drops it otherwise.
+    private var peeksCanShow: Bool { !isOutOfSight && !isHidden && canBeSeen() }
 
     /// The most important live activity.
     var activity: (any IslandActivity)? { liveActivities.first }
@@ -364,6 +371,13 @@ final class IslandModel {
         // Hidden for a full-screen app, the island still shows while it is out for a peek, and while that is open.
         let visible = !isOutOfSight && (!isHidden || !isResting)
         if visible != isVisible { isVisible = visible }
+        // Peeks can reach someone again: tell the activities a turn later, once must-see news that waited is out, so
+        // what they send follows it rather than cutting it short.
+        let peeksCanShowNow = !isOutOfSight && !isHidden
+        if peeksCanShowNow != peeksCouldShow {
+            peeksCouldShow = peeksCanShowNow
+            if peeksCanShowNow { Task { [center] in center.peeksCanShowAgain() } }
+        }
         updateTurns()
     }
 

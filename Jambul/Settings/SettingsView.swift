@@ -162,7 +162,7 @@ struct AIToolsSettingsView: View {
                     }
                 } footer: {
                     if provider == Self.tools.last {
-                        Text("Coding sessions show when an agent works, needs you or is done, and let Keep Awake stay on until it finishes. Jambul itself makes no network connections; Codex usage comes from the local Codex CLI.")
+                        Text("Coding sessions show when an agent works, needs you or is done, and let Keep Awake stay on until it finishes. Jambul itself only goes online to check for a new version once a day; Codex usage comes from the local Codex CLI.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
