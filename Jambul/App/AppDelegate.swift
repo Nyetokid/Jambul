@@ -36,6 +36,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                  socketPath: agentHooks.socketPath)
     private let codexSessions = CodexSessionSource()
     private let antigravitySessions = AntigravitySessionSource()
+    /// Lazy like Keep Awake: under tests it would read the real settings.
+    private lazy var updateCheck = UpdateCheck(activities: activities, defaults: Self.updateDefaults,
+                                               endpoint: Self.updateEndpoint)
+    /// The menu's "Download Jambul x.y.z…" and the separator under it, shown while a newer version is out.
+    private var updateItems: (item: NSMenuItem, separator: NSMenuItem)?
     /// The app in front before the one just activated, to tell unlocking the screen from the owner switching apps.
     private var lastActiveApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     private lazy var agentHooks = AgentHookInstaller(
@@ -78,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startUsage()
         startAgent(keepAwake: keepAwake)
         statusItem = makeStatusItem()
+        startUpdateCheck()
         // Once the island is there for its peeks; the first reading is only a starting point.
         // The battery first, so its low-battery warning comes before Keep Awake saying it turned off.
         power.onChange = { [battery] in
@@ -112,6 +118,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         icon?.accessibilityDescription = "Jambul"
         item.button?.image = icon
         let menu = NSMenu()
+        // Brings the update item up to date as the menu opens (menuNeedsUpdate).
+        menu.delegate = self
+        let update = NSMenuItem(title: "", action: #selector(openUpdateGuide), keyEquivalent: "")
+        update.target = self
+        let updateSeparator = NSMenuItem.separator()
+        for item in [update, updateSeparator] {
+            item.isHidden = true
+            menu.addItem(item)
+        }
+        updateItems = (update, updateSeparator)
         // Also here for while the island is hidden for a full-screen app.
         menu.addItem(withTitle: String(localized: "Keep Awake"), action: #selector(toggleKeepAwake), keyEquivalent: "")
             .target = self
@@ -133,6 +149,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openSettings() {
         settings.show()
+    }
+
+    // MARK: - Version check
+
+    /// Where the daily check goes. Debug builds count nothing, unless pointed at a collector to try it with:
+    /// `open --env JAMBUL_CHECK_URL=http://127.0.0.1:8789/v1/check …/Jambul.app`.
+    private static var updateEndpoint: URL? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["JAMBUL_CHECK_URL"].flatMap(URL.init(string:))
+        #else
+        UpdateCheck.endpoint
+        #endif
+    }
+
+    /// A debug build trying the check keeps what it learns, and its own `checksForUpdates`, apart from the app's.
+    private static var updateDefaults: UserDefaults {
+        #if DEBUG
+        UserDefaults(suiteName: "com.debikurnia.Jambul.check-trial") ?? .standard
+        #else
+        .standard
+        #endif
+    }
+
+    private func startUpdateCheck() {
+        let peekShown = activities.onPeekShown
+        activities.onPeekShown = { [updateCheck] peek in
+            peekShown?(peek)
+            updateCheck.peekWasShown(peek)
+        }
+        activities.onPeeksCanShowAgain = { [updateCheck] in updateCheck.peeksCanShowAgain() }
+        updateCheck.onNewestChange = { [weak self] in self?.showNewerVersion() }
+        showNewerVersion()
+        updateCheck.start()
+    }
+
+    private func showNewerVersion() {
+        guard let (item, separator) = updateItems else { return }
+        let newer = updateCheck.newerVersion
+        item.title = newer.map { String(localized: "Download Jambul \($0)…") } ?? ""
+        item.isHidden = newer == nil
+        separator.isHidden = newer == nil
+    }
+
+    @objc private func openUpdateGuide() {
+        NSWorkspace.shared.open(UpdateCheck.updateGuide)
     }
 
     // MARK: - Usage limits
@@ -406,6 +467,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sample.tag = index
         }
         menu.addItem(withTitle: "System Warning", action: nil, keyEquivalent: "").submenu = systemWarnings
+        let updatePeeks = NSMenu()
+        for (index, name) in UpdateCheck.sampleNames.enumerated() {
+            let sample = updatePeeks.addItem(withTitle: name, action: #selector(showUpdatePeek(_:)), keyEquivalent: "")
+            sample.target = self
+            sample.tag = index
+        }
+        menu.addItem(withTitle: "Update Peek", action: nil, keyEquivalent: "").submenu = updatePeeks
         let item = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
         item.submenu = menu
         return item
@@ -438,6 +506,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// For trying the version check's peeks on the notch without a new release.
+    @objc private func showUpdatePeek(_ sender: NSMenuItem) {
+        updateCheck.showSample(sender.tag)
+    }
+
     @objc private func toggleDemoActivity(_ sender: NSMenuItem) {
         demo.isLive.toggle()
         sender.state = demo.isLive ? .on : .off
@@ -447,6 +520,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activities.peek(Peek(symbol: "sparkles", tint: .orange, title: "Hello from Jambul", detail: "Demo peek"))
     }
     #endif
+}
+
+extension AppDelegate: NSMenuDelegate {
+    /// The update item follows the check even when it changed while the menu was closed, as when the check was
+    /// turned off with `defaults write`.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        showNewerVersion()
+    }
 }
 
 extension AppDelegate: NSMenuItemValidation {

@@ -4,6 +4,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Added
+- Jambul checks jambul.web.id once a day for a new version and shows a peek and a menu item when one is out; the check sends no identifier, and `defaults write com.debikurnia.Jambul checksForUpdates -bool false` turns it off.
+
 ## [0.8.0] - 2026-12-07
 Jambul keeps an eye on your Mac: a System tab, and warnings when it runs hot, works hard or runs low on memory.
 

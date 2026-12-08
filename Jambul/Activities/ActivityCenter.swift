@@ -63,6 +63,21 @@ final class ActivityCenter {
     /// Called by the island as it starts showing a peek, for an activity that only counts news as told once seen.
     @ObservationIgnored var onPeekShown: (@MainActor (Peek) -> Void)?
 
+    /// Asked of the island: whether a peek that isn't must-see would show now. It drops one while nobody can see it
+    /// (the display asleep, the screen locked) and while it is hidden for a full-screen app.
+    @ObservationIgnored var onCanShowPeeks: (@MainActor () -> Bool)?
+
+    var canShowPeeks: Bool {
+        onCanShowPeeks?() ?? true
+    }
+
+    /// Called a turn after peeks can reach someone again, for news that waits to be seen without being must-see.
+    @ObservationIgnored var onPeeksCanShowAgain: (@MainActor () -> Void)?
+
+    func peeksCanShowAgain() {
+        onPeeksCanShowAgain?()
+    }
+
     func peekWasShown(_ peek: Peek) {
         onPeekShown?(peek)
     }

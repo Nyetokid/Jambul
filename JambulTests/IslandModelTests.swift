@@ -1036,6 +1036,34 @@ struct IslandModelTests {
         #expect(model.isVisible)
     }
 
+    @Test func theActivitiesHearOnceTheIslandCanShowPeeksAgain() async throws {
+        let model = makeModel()
+        let screen = Visibility()
+        model.canBeSeen = { screen.canBeSeen }
+        let heard = Heard()
+        activities.onPeeksCanShowAgain = { heard.count += 1 }
+        #expect(activities.canShowPeeks)
+
+        screen.canBeSeen = false
+        model.islandWentOutOfSight()
+        #expect(!activities.canShowPeeks)
+        screen.canBeSeen = true
+        model.visibilityMayHaveChanged()
+        #expect(activities.canShowPeeks)
+        #expect(heard.count == 0, "a turn later, once must-see news that waited is out")
+        try await waitUntil { heard.count == 1 }
+
+        // A wake while the island could already be seen isn't news.
+        model.visibilityMayHaveChanged()
+        await Task.yield()
+        #expect(heard.count == 1)
+
+        model.isHidden = true
+        #expect(!activities.canShowPeeks, "hidden for a full-screen app, only must-see news shows")
+        model.isHidden = false
+        try await waitUntil { heard.count == 2 }
+    }
+
     @Test func goingOutOfSightIsTakenAtItsWord() {
         let model = makeModel()
         // What `canBeSeen` reads still says the screen is unlocked, behind the notification.
@@ -1305,6 +1333,12 @@ struct IslandModelTests {
 @MainActor
 private final class Visibility {
     var canBeSeen = true
+}
+
+/// How many times the activities heard that peeks can show again.
+@MainActor
+private final class Heard {
+    var count = 0
 }
 
 /// Where the pointer is, as a test moves it without the island hearing.
