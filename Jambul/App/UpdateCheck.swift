@@ -22,6 +22,8 @@ final class UpdateCheck {
     /// The setting `defaults write` turns off. On unless it is set.
     nonisolated static let enabledKey = "checksForUpdates"
     nonisolated static let peekSource = "update"
+    /// How long "is out" shows as a peek.
+    nonisolated static let versionPeekDuration: Duration = .seconds(4)
 
     /// Whether this is the install's first check ever, of the ISO week and of the month, in UTC.
     struct Flags: Equatable {
@@ -209,8 +211,8 @@ final class UpdateCheck {
 
     private static func newerVersionPeek(_ version: String, topic: String = Topic.version) -> Peek {
         Peek(symbol: "arrow.down.circle.fill", tint: .purple, title: String(localized: "Jambul \(version) is out"),
-             subtitle: String(localized: "Get it from the bird in the menu bar"), duration: .seconds(4),
-             source: peekSource, topic: topic)
+             subtitle: String(localized: "Get it from the bird in the menu bar"), duration: versionPeekDuration,
+             source: peekSource, topic: topic, mascot: .newVersion)
     }
 
     private static func noticePeek(topic: String) -> Peek {

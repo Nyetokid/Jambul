@@ -474,6 +474,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             sample.tag = index
         }
         menu.addItem(withTitle: "Update Peek", action: nil, keyEquivalent: "").submenu = updatePeeks
+        let mascotPeeks = NSMenu()
+        for (index, mascot) in Mascot.allCases.enumerated() {
+            let sample = mascotPeeks.addItem(withTitle: mascot.sampleName, action: #selector(showMascotPeek(_:)),
+                                             keyEquivalent: "")
+            sample.target = self
+            sample.tag = index
+        }
+        menu.addItem(withTitle: "Si Jambul Peek", action: nil, keyEquivalent: "").submenu = mascotPeeks
         let item = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
         item.submenu = menu
         return item
@@ -509,6 +517,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// For trying the version check's peeks on the notch without a new release.
     @objc private func showUpdatePeek(_ sender: NSMenuItem) {
         updateCheck.showSample(sender.tag)
+    }
+
+    /// For trying Si Jambul's moments on the notch one after another, without waiting ten minutes between them.
+    @objc private func showMascotPeek(_ sender: NSMenuItem) {
+        island?.forgetMascotVisits()
+        activities.peek(Mascot.allCases[sender.tag].samplePeek)
     }
 
     @objc private func toggleDemoActivity(_ sender: NSMenuItem) {

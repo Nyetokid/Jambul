@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import os
 import SwiftUI
@@ -106,6 +107,18 @@ final class IslandModel {
     @ObservationIgnored var isHidden = false {
         didSet { updateVisibility() }
     }
+    /// Whether peeks may bring Si Jambul (`Peek.mascot`): the owner's setting.
+    @ObservationIgnored var showsMascot = true
+    /// Whether Reduce Motion is on, asked as each peek shows. The bird is all motion, so the plain peek shows then.
+    @ObservationIgnored var reducesMotion: @MainActor () -> Bool = {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+    /// The clock the time between the bird's visits is kept on; tests pass their own.
+    @ObservationIgnored var mascotClock: @MainActor () -> ContinuousClock.Instant = { .now }
+    /// What Si Jambul does in the peek showing now.
+    private(set) var mascotPhase = MascotPhase.playing
+    /// Called as the bird starts to duck or holds still, for tests: those phases can be over before a test looks.
+    @ObservationIgnored var onMascotPhaseChange: (@MainActor (MascotPhase) -> Void)?
 
     private let center: ActivityCenter
     @ObservationIgnored private var pointerRegions: Set<PointerRegion> = []
@@ -139,6 +152,14 @@ final class IslandModel {
     @ObservationIgnored private var waiting: [WaitingPeek] = []
     /// When the peek showing now is due to close, for lining up the next one behind it.
     @ObservationIgnored private var peekEnds: ContinuousClock.Instant?
+    /// When each moment last brought Si Jambul, and in which peek: that peek shows the bird again if it comes back
+    /// after the screen was locked, since nobody saw it.
+    @ObservationIgnored private var mascotVisits: [Mascot: (at: ContinuousClock.Instant, peek: UUID)] = [:]
+    /// The peek showing now as it was sent, before the bird was taken out of it: back in line after the screen locks,
+    /// it is judged again.
+    @ObservationIgnored private var peekAsSent: Peek?
+    /// The bird ducking as its peek's time runs out.
+    @ObservationIgnored private var mascotTask: Task<Void, Never>?
 
     init(notch: NotchMetrics, activities: ActivityCenter, presentation: IslandPresentation? = nil, peek: Peek? = nil) {
         let live = activities.liveActivities
@@ -208,6 +229,7 @@ final class IslandModel {
         IslandLayout(presentation, notch: notch, compactSlotWidth: compactSlotWidth,
                      compactLeadingWidth: compactLeadingWidth,
                      peekHasSubtitle: presentation == .peek && peek?.subtitle != nil,
+                     peekHasMascot: presentation == .peek && peek?.mascot != nil,
                      showsClock: presentation == .expanded && isFullScreen)
     }
 
@@ -413,7 +435,8 @@ final class IslandModel {
     private func keepWaitingOnlyForWhatMustBeSeen() {
         waiting = waiting.filter(\.peek.mustBeSeen).map { WaitingPeek(peek: $0.peek, until: nil) }
         if presentation == .peek, let peek, peek.mustBeSeen {
-            waiting.insert(WaitingPeek(peek: peek, until: nil), at: 0)
+            let sent = peekAsSent?.id == peek.id ? peekAsSent ?? peek : peek
+            waiting.insert(WaitingPeek(peek: sent, until: nil), at: 0)
         }
     }
 
@@ -454,7 +477,14 @@ final class IslandModel {
         // Only a pending close gives way; a hover in progress still opens the island.
         collapseTask?.cancel()
         peekTask?.cancel()
-        present(.peek) { self.peek = peek }
+        let sent = peek
+        let peek = withMascotIfItMayShow(peek)
+        present(.peek) {
+            self.peek = peek
+            self.peekAsSent = sent
+            self.mascotPhase = .playing
+        }
+        letMascotLeave(peek)
         defer { center.peekWasShown(peek) }
         // A pointer the peek grew under didn't come for it, and only reports arriving once it moves. Any other pointer
         // has gone, even if a close it started was just cancelled, so hover counts for it.
@@ -467,12 +497,66 @@ final class IslandModel {
             try? await Task.sleep(for: peek.duration, tolerance: Motion.timerTolerance)
             // Only a peek closes this way, never an island that has opened since, and never from under the pointer:
             // one resting on the peek keeps it, or hovers it open.
-            guard !Task.isCancelled, let self, presentation == .peek, pointerRegions.isEmpty else { return }
+            guard !Task.isCancelled, let self, presentation == .peek else { return }
+            guard pointerRegions.isEmpty else {
+                // Kept under the pointer, the bird holds still in its rest pose, coming back up if it had started to
+                // duck, rather than loop on for as long as the pointer rests there.
+                if self.peek?.mascot != nil { changeMascotPhase(to: .holding) }
+                return
+            }
             settle()
         }
     }
 
     private var resting: IslandPresentation { liveActivities.isEmpty ? .idle : .compact }
+
+    /// How long a moment waits before it brings Si Jambul again, so a session that keeps asking doesn't keep the bird
+    /// popping up.
+    static let mascotRest: Duration = .seconds(10 * 60)
+
+    /// `peek` as it shows: with Si Jambul only when the owner wants the bird, Reduce Motion is off, the island isn't
+    /// out for a full-screen app, and the same moment hasn't brought the bird in a while, unless in this very peek.
+    private func withMascotIfItMayShow(_ peek: Peek) -> Peek {
+        guard let mascot = peek.mascot else { return peek }
+        let now = mascotClock()
+        let visit = mascotVisits[mascot]
+        let isRepeat = visit.map { $0.peek != peek.id && $0.at.duration(to: now) < Self.mascotRest } ?? false
+        guard showsMascot, !reducesMotion(), !isHidden, !isRepeat else {
+            var plain = peek
+            plain.mascot = nil
+            return plain
+        }
+        // Counted from the latest time the owner saw it, the same peek back after a lock too.
+        mascotVisits[mascot] = (now, peek.id)
+        return peek
+    }
+
+    /// Lets the bird duck below the edge for the last moments of its peek, which closes as it disappears. Under the
+    /// pointer then, the peek stays, and so does the bird, until it leaves with the rest of the peek.
+    private func letMascotLeave(_ peek: Peek) {
+        mascotTask?.cancel()
+        guard peek.mascot != nil else { return }
+        let id = peek.id
+        mascotTask = Task { [weak self] in
+            try? await Task.sleep(for: peek.duration - Motion.Mascot.duck, tolerance: Motion.timerTolerance)
+            guard !Task.isCancelled, let self, presentation == .peek, self.peek?.id == id, pointerRegions.isEmpty,
+                  expandTask == nil else { return }
+            changeMascotPhase(to: .leaving)
+        }
+    }
+
+    private func changeMascotPhase(to phase: MascotPhase) {
+        guard phase != mascotPhase else { return }
+        mascotPhase = phase
+        onMascotPhaseChange?(phase)
+    }
+
+    #if DEBUG
+    /// Forgets when each moment last brought the bird, for trying them on the notch one after another.
+    func forgetMascotVisits() {
+        mascotVisits.removeAll()
+    }
+    #endif
 
     /// The tab the island opens on: the one it showed last, and the first time the first, Home. What is live doesn't
     /// pull it anywhere: it already shows beside the notch, and its symbol among the tabs keeps its color.
@@ -576,9 +660,10 @@ final class IslandModel {
         if next == .idle || next == .compact { hoverHeldOff = false }
         // Only the open island's new content needs guarding, so the guard ends when the island closes.
         if next != .expanded { pressesAimAtOldContent = false }
-        // A peek's own time ends with the peek.
+        // A peek's own time ends with the peek, and so does its bird's.
         if next != .peek {
             peekTask?.cancel()
+            mascotTask?.cancel()
             peekKeepsItsTime = false
         }
         if next != presentation {
@@ -593,6 +678,8 @@ final class IslandModel {
         withAnimation(Motion.animation(from: presentation, to: next)) {
             // At rest or open, the island no longer keeps room for the pointer.
             if next != .lifted && next != .peek { (heldSlotWidth, heldLeadingWidth) = (nil, nil) }
+            // The next bird starts up.
+            if next != .peek, mascotPhase != .playing { mascotPhase = .playing }
             changes()
             // Opening on the tab it showed last, or the first time on the first.
             if opening {

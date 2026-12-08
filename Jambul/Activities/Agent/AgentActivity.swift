@@ -93,6 +93,8 @@ final class AgentActivity: IslandActivity {
     static let forgetAfter: TimeInterval = 8 * 3_600
     /// The tool Claude Code asks the owner a question with.
     static let questionTool = "AskUserQuestion"
+    /// How long a request for the owner, a permission or a question, shows as a peek.
+    static let requestPeekDuration: Duration = .seconds(5)
 
     let id = "agent"
     var title: String { String(localized: "Sessions") }
@@ -459,8 +461,9 @@ final class AgentActivity: IslandActivity {
             let title = isQuestion ? String(localized: "Asks you · \(name)")
                 : String(localized: "Needs you · \(name)")
             activities?.peek(Peek(symbol: isQuestion ? "questionmark.bubble.fill" : "hand.raised.fill", tint: .yellow,
-                                  title: title, subtitle: session.step, duration: .seconds(5), mustBeSeen: true,
-                                  source: id, topic: session.id, motion: .pulse, priority: .request))
+                                  title: title, subtitle: session.step, duration: Self.requestPeekDuration, mustBeSeen: true,
+                                  source: id, topic: session.id, motion: .pulse, priority: .request,
+                                  mascot: .needsYou))
         case .done:
             // Behind another session's request, if one waits: its peek must be seen, so this one follows it.
             let took = session.turnStartedAt.map { now().timeIntervalSince($0) }

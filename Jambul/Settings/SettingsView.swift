@@ -76,6 +76,11 @@ struct GeneralSettingsView: View {
                     SettingsLabel("Hide in full screen", symbol: "arrow.up.left.and.arrow.down.right",
                                   detail: Text("News you must see, like a timer ending, still shows."))
                 }
+                Toggle(isOn: $preferences.showsMascot) {
+                    SettingsLabel(
+                        "Si Jambul", symbol: "bird",
+                        detail: Text("The crested bird peeks out when a timer ends, a session needs you, a limit is back, or Jambul has an update."))
+                }
             }
             Section("Timer") {
                 LabeledContent {

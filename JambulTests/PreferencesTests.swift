@@ -24,6 +24,7 @@ struct PreferencesTests {
             #expect(!preferences.hidesInFullScreen)
             #expect(preferences.timerSound == "Glass")
             #expect(preferences.agentProviders.isEmpty)
+            #expect(preferences.showsMascot)
         }
     }
 
@@ -35,6 +36,7 @@ struct PreferencesTests {
             preferences.hidesInFullScreen = true
             preferences.timerSound = "Hero"
             preferences.agentProviders = [.claude, .codex]
+            preferences.showsMascot = false
 
             let relaunched = Preferences(defaults: defaults)
             #expect(relaunched.hoverSpeed == .fast)
@@ -42,6 +44,7 @@ struct PreferencesTests {
             #expect(relaunched.hidesInFullScreen)
             #expect(relaunched.agentProviders == [.claude, .codex])
             #expect(relaunched.timerSound == "Hero")
+            #expect(!relaunched.showsMascot)
         }
     }
 

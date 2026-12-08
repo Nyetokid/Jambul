@@ -71,6 +71,11 @@ final class Preferences {
         didSet { save(warnsAboutSystem, for: .warnsAboutSystem) }
     }
 
+    /// Whether Si Jambul peeks over the island for the few moments worth it (`Peek.mascot`).
+    var showsMascot: Bool {
+        didSet { save(showsMascot, for: .showsMascot) }
+    }
+
     /// Called after any setting changes.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
@@ -95,11 +100,12 @@ final class Preferences {
             .map { Set($0.compactMap(UsageProvider.init(rawValue:))) }
             ?? (defaults.bool(forKey: Key.showsAgentSessions.rawValue) ? [.claude] : [])
         warnsAboutSystem = defaults.object(forKey: Key.warnsAboutSystem.rawValue) as? Bool ?? true
+        showsMascot = defaults.object(forKey: Key.showsMascot.rawValue) as? Bool ?? true
     }
 
     private enum Key: String {
         case hoverSpeed, hapticTaps, hidesInFullScreen, timerSound, usageProviders, claudeStatusLineAgreed
-        case agentProviders, showsAgentSessions, warnsAboutSystem
+        case agentProviders, showsAgentSessions, warnsAboutSystem, showsMascot
     }
 
     private func save(_ value: Any, for key: Key) {

@@ -93,6 +93,7 @@ struct AgentActivityTests {
         #expect(peek?.title == "Needs you · Jambul")
         #expect(peek?.subtitle == "Run the unit tests")
         #expect(peek?.mustBeSeen == true)
+        #expect(peek?.mascot == .needsYou)
         #expect(peek?.source == agent.id)
 
         // Claude Code also notifies about the same request: one peek is enough.

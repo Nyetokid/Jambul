@@ -219,6 +219,12 @@ enum Motion {
         static let workingStepAngle: Double = 36
     }
 
+    /// Si Jambul. The bird's motion is in its clips (`Mascot`); the island only needs to know how long it takes to duck.
+    enum Mascot {
+        /// The duck clip, 23 frames at 60 fps: the bird starts it this long before its peek closes.
+        static let duck: Duration = .milliseconds(383)
+    }
+
     /// Coding sessions: a finished turn's badge, a failed turn's peek shaking its head, and a working session's ring in
     /// the open island.
     enum Agent {

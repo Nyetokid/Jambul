@@ -173,6 +173,7 @@ struct UpdateCheckTests {
             #expect(update.newerVersion == "0.9.0")
             #expect(changes == 1)
             #expect(versionPeeks.map(\.title) == ["Jambul 0.9.0 is out"])
+            #expect(versionPeeks.first?.mascot == .newVersion)
 
             // Nobody saw it: the next day it comes again.
             clock.now = Self.moment("2026-12-09T08:00:00Z")
@@ -247,8 +248,8 @@ struct UpdateCheckTests {
         }
     }
 
-    @Test func anyWayOfWritingNoTurnsItOff() async throws {
-        try await withDefaults { defaults in
+    @Test func anyWayOfWritingNoTurnsItOff() async {
+        await withDefaults { defaults in
             for no: Any in ["0", "NO", "no", "false", false, 0] {
                 defaults.set(no, forKey: UpdateCheck.enabledKey)
                 #expect(!makeCheck(defaults).isEnabled, "\(no)")
