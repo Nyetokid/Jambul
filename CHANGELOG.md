@@ -4,6 +4,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-08
+Jambul tells you when a new version is out.
+
 ### Added
 - Jambul checks jambul.web.id once a day for a new version and shows a peek and a menu item when one is out; the check sends no identifier, and `defaults write com.debikurnia.Jambul checksForUpdates -bool false` turns it off.
 
@@ -138,7 +141,8 @@ The first public release.
 - Day and time beside the notch while a full-screen app hides the menu bar, written as the locale writes them and shortened where a 12-hour clock needs the room, and an option to hide the island in full screen.
 - Settings: open at login, hover speed, haptic taps and the timer's sound.
 
-[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Nyetokid/Jambul/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Nyetokid/Jambul/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Nyetokid/Jambul/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/Nyetokid/Jambul/compare/v0.6.1...v0.6.2
