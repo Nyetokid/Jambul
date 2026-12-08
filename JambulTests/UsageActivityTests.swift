@@ -103,6 +103,7 @@ struct UsageActivityTests {
         usage.checkResets()
         let back = try #require(log.peeks.last)
         #expect(back.motion == .bounce)
+        #expect(back.mascot == .limitBack)
         #expect(!back.mustBeSeen)
         usage.peekWasShown(back)
         usage.checkResets()

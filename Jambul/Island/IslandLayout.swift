@@ -98,14 +98,28 @@ struct IslandLayout {
 
     /// A peek's second line (`Peek.subtitle`) makes it this much taller.
     static let peekSubtitleHeight: CGFloat = 16
+    /// From a peek's side to its content.
+    static let peekInset: CGFloat = 22
+
+    /// A peek with Si Jambul is this much taller than the notch: room for the bird above the island's edge, and for two
+    /// lines beside it.
+    static let mascotPeekRoom: CGFloat = 64
+    /// The bird's clip, which stands on the island's bottom edge.
+    static let mascotSize = CGSize(width: 80, height: 96)
+    /// From the peek's left side to the bird's clip, and to the lines beside it, which start where the clip ends: the
+    /// bird's wing reaches about 95 pt as it points at them.
+    static let mascotInset: CGFloat = 26
+    static let mascotTextInset: CGFloat = 106
 
     /// - Parameters:
     ///   - compactSlotWidth: The width of the slot right of the notch, or `nil` when nothing is live.
     ///   - compactLeadingWidth: The width of the slot left of it, or `nil` for the same.
     ///   - peekHasSubtitle: Whether the peek showing has a second line.
+    ///   - peekHasMascot: Whether the peek showing brings Si Jambul, which has room for a second line already.
     ///   - showsClock: Whether the open island shows the day and time below the camera.
     init(_ presentation: IslandPresentation, notch: NotchMetrics, compactSlotWidth: CGFloat?,
-         compactLeadingWidth: CGFloat? = nil, peekHasSubtitle: Bool = false, showsClock: Bool = false) {
+         compactLeadingWidth: CGFloat? = nil, peekHasSubtitle: Bool = false, peekHasMascot: Bool = false,
+         showsClock: Bool = false) {
         let leading = compactLeadingWidth ?? compactSlotWidth
         let resting = compactSlotWidth.map {
             CGSize(width: notch.size.width + $0 + (leading ?? $0) + 2 * Self.compactInset(notch),
@@ -125,8 +139,8 @@ struct IslandLayout {
                       bottomRadius: 14)
             xOffset = offset
         case .peek:
-            let subtitle = peekHasSubtitle ? Self.peekSubtitleHeight : 0
-            self.init(size: CGSize(width: max(340, resting.width), height: notch.size.height + 38 + subtitle),
+            let below = peekHasMascot ? Self.mascotPeekRoom : 38 + (peekHasSubtitle ? Self.peekSubtitleHeight : 0)
+            self.init(size: CGSize(width: max(340, resting.width), height: notch.size.height + below),
                       topRadius: 10, bottomRadius: 24)
         case .expanded:
             self.init(size: Self.expandedSize(showsClock: showsClock), topRadius: 14, bottomRadius: 32)

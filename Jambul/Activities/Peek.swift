@@ -33,6 +33,10 @@ struct Peek: Identifiable, Equatable {
     var motion: PeekMotion = .none
     /// Orders peeks waiting for a turn. A must-see peek already on screen keeps its time.
     var priority: PeekPriority = .normal
+    /// Si Jambul peeking over the island's edge in place of the symbol, for the few moments worth it. The island shows
+    /// the plain peek instead when the bird is off in Settings, with Reduce Motion, while the island is out for a
+    /// full-screen app, and when the same moment brought the bird in the last ten minutes.
+    var mascot: Mascot?
 }
 
 enum PeekPriority: Int {

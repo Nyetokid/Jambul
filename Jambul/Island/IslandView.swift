@@ -31,11 +31,17 @@ struct IslandView: View {
                         .transition(Motion.contentTransition)
                 }
                 if presentation == .peek, let peek = model.peek {
-                    PeekContent(peek: peek)
-                        .padding(.top, notch.size.height + 8)
-                        .padding(.horizontal, 22)
-                        .id(peek.id)
-                        .transition(Motion.contentTransition)
+                    Group {
+                        if let mascot = peek.mascot {
+                            MascotPeekContent(peek: peek, mascot: mascot, notch: notch, phase: model.mascotPhase)
+                        } else {
+                            PeekContent(peek: peek)
+                                .padding(.top, notch.size.height + 8)
+                                .padding(.horizontal, IslandLayout.peekInset)
+                        }
+                    }
+                    .id(peek.id)
+                    .transition(Motion.contentTransition)
                 }
                 if presentation == .expanded {
                     // Laid out at full size and revealed by the clip, so it doesn't reflow as the island grows.

@@ -60,24 +60,7 @@ struct PeekContent: View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
                 PeekIcon(peek: peek)
-                // The detail sits on the title's line, so the second line has the peek's whole width.
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        title
-                            .font(.system(size: 13, weight: .semibold))
-                        Spacer(minLength: 8)
-                        if let detail = peek.detail {
-                            Text(detail)
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if let subtitle = peek.subtitle {
-                        Text(subtitle)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                PeekLines(peek: peek)
             }
             if let progress = peek.progress {
                 PeekProgress(fraction: progress, tint: peek.tint, drains: peek.motion == .bounce)
@@ -85,6 +68,32 @@ struct PeekContent: View {
         }
         .lineLimit(1)
         .foregroundStyle(.white)
+    }
+}
+
+/// A peek's title with its detail, and its second line under them. The detail sits on the title's line, so the second
+/// line has the peek's whole width.
+struct PeekLines: View {
+    let peek: Peek
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                title
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer(minLength: 8)
+                if let detail = peek.detail {
+                    Text(detail)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let subtitle = peek.subtitle {
+                Text(subtitle)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     /// The title, with its emphasis in the peek's color.
@@ -383,7 +392,7 @@ private struct PeekSparks: View {
 }
 
 /// The thin bar under a peek's message, filling to `fraction`, or draining to it from full.
-private struct PeekProgress: View {
+struct PeekProgress: View {
     let fraction: Double
     let tint: Color
     let drains: Bool

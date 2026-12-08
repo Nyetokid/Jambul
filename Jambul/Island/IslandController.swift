@@ -45,6 +45,7 @@ final class IslandController: NSObject {
         hotZonePanel.ignoresMouseEvents = false
 
         model.hoverIntent = preferences.hoverSpeed.intent
+        model.showsMascot = preferences.showsMascot
         model.canBeSeen = { [weak self] in self?.islandCanBeSeen() ?? true }
         model.isPointerOnIsland = { [weak self] in self?.pointerIsOnIsland() ?? false }
         model.watchesPointer = { [weak self] in self?.watchPointer($0) }
@@ -89,8 +90,16 @@ final class IslandController: NSObject {
 
     private func preferencesChanged() {
         model.hoverIntent = preferences.hoverSpeed.intent
+        model.showsMascot = preferences.showsMascot
         applyVisibility()
     }
+
+    #if DEBUG
+    /// For trying Si Jambul's moments on the notch one after another.
+    func forgetMascotVisits() {
+        model.forgetMascotVisits()
+    }
+    #endif
 
     /// Orders the panels in, or out while the owner wants the island gone during full screen.
     private func applyVisibility() {

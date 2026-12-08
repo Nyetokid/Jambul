@@ -143,6 +143,8 @@ struct TimerActivityTests {
         #expect(log.peeks.first?.motion == .ring)
         // The owner asked to be told, so it waits for them if nobody can see the island.
         #expect(log.peeks.first?.mustBeSeen == true)
+        // Si Jambul comes out startled.
+        #expect(log.peeks.first?.mascot == .timerDone)
     }
 
     @Test func aTimerThatEndedDuringSleepFinishesOnceOnWake() {

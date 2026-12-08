@@ -281,7 +281,7 @@ final class UsageActivity: IslandActivity {
             return Peek(symbol: "gauge.with.dots.needle.0percent", tint: alert.provider.brandColor,
                         title: String(localized: "\(name) is back"), detail: String(localized: "limit reset"),
                         duration: warningPeekDuration, source: source, logo: alert.provider, progress: 0,
-                        motion: .bounce)
+                        motion: .bounce, mascot: .limitBack)
         }
     }
 
