@@ -28,7 +28,7 @@ cd Jambul
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the app is put together.
 
 ## Project rules
-- **Clean room.** Jambul is MIT-licensed. Never copy code from GPL projects, such as boring.notch; ideas are fine. Code under MIT, BSD or Apache-2.0 may be adapted, with its notice added to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Clean room.** Never copy code from projects under the GPL or another copyleft license, such as boring.notch; ideas are fine. Code under MIT, BSD or Apache-2.0 may be adapted, with its notice added to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **macOS 27 is the deployment target.** APIs newer than that go behind `if #available`.
 - **Private APIs** are allowed, since Jambul ships outside the Mac App Store, but load them at runtime and fail safe, the way `SpaceInspector` does.
 - **Measure, don't guess.** Check geometry and system behavior on a real Mac before relying on them.

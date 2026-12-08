@@ -7,6 +7,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 ### Added
 - Si Jambul, a crested bird in 3D, peeks over the island when a timer ends, a coding session needs you, a usage limit is back, or a new version is out; you can turn it off in Settings.
 
+### Changed
+- Jambul's code is now licensed under the GNU GPL v3.0 instead of MIT.
+
 ## [0.9.0] - 2026-12-08
 Jambul tells you when a new version is out.
 
