@@ -63,6 +63,8 @@ Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIB
 To report a security problem, see [SECURITY.md](SECURITY.md); please don't open a public issue for it.
 
 ## License
-Jambul is released under the [MIT License](LICENSE).
+Copyright © 2026 Debi Kurnia. Jambul's code is released under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only).
+
+The name Jambul, its icons and the Si Jambul character aren't covered by the GPL. You can use them to build Jambul and to share unmodified copies of it, but a modified version you share needs a name, icons and character of its own.
 
 Jambul is an independently developed macOS utility. Third-party product names identify the tools referenced in Jambul and belong to their respective owners. Jambul is not affiliated with, endorsed by, or sponsored by Apple, Anthropic, Google, or OpenAI.
