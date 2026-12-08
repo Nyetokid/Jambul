@@ -462,9 +462,9 @@ extension AppDelegate: NSMenuItemValidation {
 extension ActivityCenter {
     /// Registers Jambul's own activities, for the app, its previews and its tests alike. The order they register in is
     /// the order of the open island's tabs and of the cards on Home: Home first, where the island opens as Jambul
-    /// starts, then the usage limits, coding sessions, Keep Awake and the timer. The system warnings and the battery
-    /// have no tab, and the battery's card comes last on Home. Between live activities of the same priority, the one
-    /// registered first also takes the right beside the notch.
+    /// starts, then the usage limits, coding sessions, Keep Awake, the timer, System and the battery. The battery has
+    /// no tab, and System no card on Home. Between live activities of the same priority, the one registered first also
+    /// takes the right beside the notch.
     func registerJambulsActivities(home: HomeActivity, usage: UsageActivity, agent: AgentActivity,
                                    keepAwake: KeepAwakeActivity, timer: TimerActivity, system: SystemActivity,
                                    battery: BatteryActivity) {

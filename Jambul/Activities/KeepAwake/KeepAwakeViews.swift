@@ -160,7 +160,7 @@ private struct KeepAwakeFaceStyle: ButtonStyle {
     }
 }
 
-/// Turn Off while it is live, or Turn On, with Until Done below it while a Claude Code session works.
+/// Turn Off while it is live, or Turn On, with Until Done below it while a coding session works or waits on the owner.
 private struct KeepAwakeControls: View {
     let activity: KeepAwakeActivity
 
