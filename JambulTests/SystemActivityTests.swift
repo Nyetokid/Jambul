@@ -176,33 +176,50 @@ struct SystemActivityTests {
 
     // MARK: - Memory
 
-    @Test func memoryRunningLowIsAPlainPeek() async throws {
+    /// macOS deals with memory running low on its own: only the tab shows it.
+    @Test func memoryRunningLowDoesNotWarn() async throws {
         let system = system()
         system.update(memory: .warning)
-        try await waitUntil { log.peeks.count == 1 }
-        let peek = try #require(log.peeks.first)
-        #expect(peek.title == "Memory is running low")
-        #expect(peek.subtitle == "Google Chrome uses \(SystemActivity.bytes(3_300_000_000))")
-        #expect(peek.detail == SystemActivity.bytes(7_800_000_000))
-        #expect(peek.mustBeSeen == false)
-        // macOS is handling it: nothing rests beside the notch.
+        try await letWarningsArrive()
+        #expect(log.peeks.isEmpty)
         #expect(!system.isLive)
+        #expect(system.tabTint == .yellow)
     }
 
     @Test func runningOutOfMemoryMustBeSeenAndRestsBesideTheNotch() async throws {
         let system = system()
         system.update(memory: .warning)
-        try await waitUntil { log.peeks.count == 1 }
         system.update(memory: .critical)
-        try await waitUntil { log.peeks.count == 2 }
-        let peek = try #require(log.peeks.last)
+        try await waitUntil { log.peeks.count == 1 }
+        let peek = try #require(log.peeks.first)
         #expect(peek.title == "Mac is out of memory")
+        #expect(peek.subtitle == "Google Chrome uses \(SystemActivity.bytes(3_300_000_000))")
+        #expect(peek.detail == SystemActivity.bytes(7_800_000_000))
         #expect(peek.mustBeSeen)
         #expect(peek.progress == 0.975)
         #expect(system.isLive)
+        log.withdrawn = []
         system.update(memory: .normal)
         #expect(!system.isLive)
         #expect(log.withdrawn == ["memory"])
+    }
+
+    /// Low counts as calm, as fair does for heat: out of memory again after ten minutes of it is news again.
+    @Test func runningOutOfMemoryWarnsAgainOnlyAfterTenCalmMinutes() async throws {
+        let system = system()
+        system.update(memory: .critical)
+        try await waitUntil { log.peeks.count == 1 }
+        system.update(memory: .warning)
+        clock.now += 9 * 60
+        system.update(memory: .critical)
+        try await letWarningsArrive()
+        #expect(log.peeks.count == 1)
+        // Out of memory again, so beside the notch again, though without a word.
+        #expect(system.isLive)
+        system.update(memory: .warning)
+        clock.now += 10 * 60
+        system.update(memory: .critical)
+        try await waitUntil { log.titles == ["Mac is out of memory", "Mac is out of memory"] }
     }
 
     /// Out of memory while nobody could see it, then only low: the must-see peek still waiting no longer holds.

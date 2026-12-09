@@ -66,7 +66,7 @@ final class Preferences {
         didSet { save(agentProviders.map(\.rawValue).sorted(), for: .agentProviders) }
     }
 
-    /// Whether the island warns when the Mac runs hot, works hard for a long while, or runs low on memory.
+    /// Whether the island warns when the Mac runs hot, works hard for a long while, or runs out of memory.
     var warnsAboutSystem: Bool {
         didSet { save(warnsAboutSystem, for: .warnsAboutSystem) }
     }

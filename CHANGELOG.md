@@ -9,6 +9,7 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ### Changed
 - Jambul's code is now licensed under the GNU GPL v3.0 instead of MIT.
+- Memory warnings come only when your Mac runs out of memory, not each time it runs low; the System tab still shows it.
 
 ## [0.9.0] - 2026-12-08
 Jambul tells you when a new version is out.
