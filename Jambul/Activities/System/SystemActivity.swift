@@ -1,7 +1,7 @@
 import os
 import SwiftUI
 
-/// Warns when the Mac runs hot, runs short of memory, or works hard for a long while, naming the app doing the most.
+/// Warns when the Mac runs hot, runs out of memory, or works hard for a long while, naming the app doing the most.
 ///
 /// Heat and memory are macOS's own judgement, its thermal state and memory pressure, which `SystemMonitor` hears about
 /// as they change, so nothing is read while all is well. Working hard has no such signal: once the Mac warms up, the
@@ -9,7 +9,8 @@ import SwiftUI
 /// (`busyLoad`) in a row warn. The Mac going to sleep ends it.
 ///
 /// Each warning comes once, as it starts, and again only after things have stayed calm for `rearmAfter`. While the Mac
-/// is hot or out of memory, it rests beside the notch. Its tab shows the Mac at a glance (`SystemTab`).
+/// is hot or out of memory, it rests beside the notch. Its tab shows the Mac at a glance (`SystemTab`), and is the only
+/// place memory running low appears: macOS deals with that on its own.
 @MainActor
 @Observable
 final class SystemActivity: IslandActivity {
@@ -153,20 +154,17 @@ final class SystemActivity: IslandActivity {
         memory = new
         let change = hasMemory ? "\(old) → \(new)" : "\(new)"
         Logger.activities.notice("system: memory \(change, privacy: .public)")
-        if new < .warning {
+        if new < .critical {
             settle(.memory)
         } else if !hasMemory || !warns {
             noteSaid(.memory, level: new.rawValue)
-        } else if new > old {
-            if old < .warning { flaredUp(.memory) }
+        } else {
+            flaredUp(.memory)
             if isNews(.memory, level: new.rawValue) {
                 announce(.memory)
                 hasMemory = true
                 return
             }
-        } else {
-            // Down from out of memory to low: what is still to be said about running out no longer holds.
-            takeBack(.memory)
         }
         shownMemory = new
         hasMemory = true
@@ -176,7 +174,7 @@ final class SystemActivity: IslandActivity {
     private func warnsChanged() {
         if warns {
             if heat >= .serious { noteSaid(.heat, level: heat.rawValue) }
-            if memory >= .warning { noteSaid(.memory, level: memory.rawValue) }
+            if memory == .critical { noteSaid(.memory, level: memory.rawValue) }
             if heat >= .fair { watchTheLoad() }
         } else {
             for task in lookUps.values { task.cancel() }
@@ -327,19 +325,14 @@ final class SystemActivity: IslandActivity {
                         emphasis: isCritical ? String(localized: "too hot") : String(localized: "hot"), motion: .pulse,
                         priority: isCritical ? .system : .normal)
         case .memory:
-            let isCritical = memory == .critical
-            return Peek(symbol: "memorychip", tint: isCritical ? .red : .yellow,
-                        title: isCritical ? String(localized: "Mac is out of memory")
-                            : String(localized: "Memory is running low"),
+            return Peek(symbol: "memorychip", tint: .red, title: String(localized: "Mac is out of memory"),
                         detail: details.memory.map { Self.bytes($0.used) },
                         subtitle: details.app.map {
                             String(localized: "\(Self.shortName($0.name)) uses \(Self.bytes($0.amount))")
                         },
-                        duration: isCritical ? BatteryActivity.lowPeekDuration : Self.peekDuration,
-                        mustBeSeen: isCritical, source: id, topic: topic.rawValue,
-                        progress: isCritical ? details.memory?.fraction : nil,
-                        emphasis: isCritical ? String(localized: "out of memory") : String(localized: "low"),
-                        motion: isCritical ? .pulse : .none, priority: isCritical ? .system : .normal)
+                        duration: BatteryActivity.lowPeekDuration, mustBeSeen: true, source: id,
+                        topic: topic.rawValue, progress: details.memory?.fraction,
+                        emphasis: String(localized: "out of memory"), motion: .pulse, priority: .system)
         case .busy:
             return Peek(symbol: "cpu", tint: .yellow, title: String(localized: "Mac is working hard"),
                         detail: Duration.seconds(Int(max(busyFor, 0)))
@@ -405,8 +398,7 @@ final class SystemActivity: IslandActivity {
 
     #if DEBUG
     /// Names for `showSample(_:)`, in order.
-    static let sampleNames = ["Running Hot", "Too Hot", "Memory Running Low", "Out of Memory", "Working Hard",
-                              "Back to Normal"]
+    static let sampleNames = ["Running Hot", "Too Hot", "Out of Memory", "Working Hard", "Back to Normal"]
 
     /// Shows one warning as if macOS had just reported it, for trying it on the notch. Each sample warns however
     /// recently the last one did; Back to Normal settles everything at once. The app ends a sample after a moment
@@ -417,10 +409,10 @@ final class SystemActivity: IslandActivity {
         case 0, 1:
             update(heat: .fair)
             update(heat: index == 0 ? .serious : .critical)
-        case 2, 3:
+        case 2:
             update(memory: .normal)
-            update(memory: index == 2 ? .warning : .critical)
-        case 4:
+            update(memory: .critical)
+        case 3:
             busyFor = Double(Self.busyMinutes * 60)
             announce(.busy)
         default:

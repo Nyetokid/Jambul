@@ -115,7 +115,7 @@ struct GeneralSettingsView: View {
                 Toggle(isOn: $preferences.warnsAboutSystem) {
                     SettingsLabel(
                         "Warnings", symbol: "thermometer.medium",
-                        detail: Text("When your Mac runs hot, works hard for ten minutes, or runs low on memory."))
+                        detail: Text("When your Mac runs hot, works hard for ten minutes, or runs out of memory."))
                 }
             }
         }
