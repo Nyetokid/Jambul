@@ -22,7 +22,7 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 - **Keep Awake:** keeps the display on until it's turned off, for long downloads, builds or agents. A pair of eyes opens, blinks and falls asleep with it, and how long it has been on shows beside the notch. It turns itself off at 20% battery, or at 5% if it was turned on below that.
 - **Several activities at once:** the most important keeps the right of the compact island, and the others take turns on its left.
 - **Tabs:** the open island shows one feature per tab, split between the two sides of the camera, with one color per feature. In full screen the day and time show below the camera.
-- **Home:** the first tab, with a card for each feature, where the island opens as Jambul starts. After that it opens on the tab you looked at last.
+- **Home:** the first tab, with a card for each feature but System, where the island opens as Jambul starts. After that it opens on the tab you looked at last.
 - **System:** a tab with the Mac's temperature, memory, CPU load and free disk space, read only while it's open, and peeks when the Mac runs hot, works hard for ten minutes, or runs out of memory, naming the app using the most. Heat and memory come from macOS's own thermal state and memory pressure.
 - **Usage limits:** Claude and Codex limits in a tab, with peeks at 80% and 95%, when a limit runs out and when it's back. Jambul gets the numbers from Claude Code's status line and the Codex CLI. Automatic Antigravity usage checks are paused.
 - **Coding sessions.** Claude Code, Codex CLI and Antigravity CLI share a Sessions tab and an indicator beside the notch. Peeks show confirmed requests and turn results, and Keep Awake can stay on until the monitored sessions finish.
