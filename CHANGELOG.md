@@ -4,6 +4,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-09
+Si Jambul, a crested bird in 3D, comes to four peeks, and Jambul's code is now under the GPL.
+
 ### Added
 - Si Jambul, a crested bird in 3D, peeks over the island when a timer ends, a coding session needs you, a usage limit is back, or a new version is out; you can turn it off in Settings.
 
@@ -148,7 +151,8 @@ The first public release.
 - Day and time beside the notch while a full-screen app hides the menu bar, written as the locale writes them and shortened where a 12-hour clock needs the room, and an option to hide the island in full screen.
 - Settings: open at login, hover speed, haptic taps and the timer's sound.
 
-[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Nyetokid/Jambul/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Nyetokid/Jambul/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Nyetokid/Jambul/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Nyetokid/Jambul/compare/v0.6.2...v0.7.0
