@@ -118,6 +118,7 @@ struct AgentActivityTests {
         agent.receive(event(.toolWillRun, tool: "AskUserQuestion", summary: "Asking you"))
         #expect(agent.liveSession?.state == .needsYou(isQuestion: true))
         #expect(inbox.peeks.last?.title == "Asks you · Jambul")
+        #expect(inbox.peeks.last?.mascot == .asksYou)
         agent.receive(event(.toolRan(failed: false), tool: "AskUserQuestion"))
         #expect(agent.liveSession?.state == .working)
     }
@@ -175,6 +176,8 @@ struct AgentActivityTests {
         #expect(peek.logos == [PeekLogo(provider: .claude, name: "Claude Code")])
         #expect(peek.emphasis == "Done")
         #expect(!peek.mustBeSeen)
+        #expect(peek.duration == AgentActivity.donePeekDuration)
+        #expect(peek.mascot == .done)
     }
 
     /// The owner watching the terminal saw a short turn end; a long one they may have looked away from.
@@ -217,6 +220,8 @@ struct AgentActivityTests {
         #expect(peek.symbol == "exclamationmark.circle.fill")
         #expect(peek.motion == .shake)
         #expect(peek.mustBeSeen)
+        #expect(peek.duration == AgentActivity.stoppedPeekDuration)
+        #expect(peek.mascot == .sessionStopped)
     }
 
     @Test func waitingForAPromptStopsATurnThatSaidNothing() {

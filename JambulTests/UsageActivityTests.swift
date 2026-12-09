@@ -66,6 +66,8 @@ struct UsageActivityTests {
         #expect(!first.mustBeSeen)
         #expect(first.logo == .claude)
         #expect(first.progress == 0.81)
+        #expect(first.mascot == .usageHigh)
+        #expect(first.duration == UsageActivity.warningPeekDuration)
         // Not shown yet, so new numbers ask again; the newer peek replaces the waiting one on the island.
         usage.record(claude(0.82))
         #expect(log.peeks.count == 2)
@@ -84,6 +86,8 @@ struct UsageActivityTests {
         let peek = try #require(log.peeks.last)
         #expect(peek.mustBeSeen)
         #expect(peek.motion == .pulse)
+        #expect(peek.mascot == .usageUrgent)
+        #expect(peek.duration == UsageActivity.urgentPeekDuration)
     }
 
     @Test func runningOutSaysWhenItComesBack() throws {
@@ -93,6 +97,8 @@ struct UsageActivityTests {
         #expect(peek.mustBeSeen)
         #expect(peek.motion == .sleep)
         #expect(peek.progress == 1)
+        #expect(peek.mascot == .usageOut)
+        #expect(peek.duration == UsageActivity.urgentPeekDuration)
     }
 
     @Test func saysBackWhenALimitThatReached95StartsOver() throws {

@@ -24,6 +24,8 @@ final class UpdateCheck {
     nonisolated static let peekSource = "update"
     /// How long "is out" shows as a peek.
     nonisolated static let versionPeekDuration: Duration = .seconds(4)
+    /// How long the notice that Jambul checks daily shows as a peek.
+    nonisolated static let noticePeekDuration: Duration = .seconds(4)
 
     /// Whether this is the install's first check ever, of the ISO week and of the month, in UTC.
     struct Flags: Equatable {
@@ -217,8 +219,8 @@ final class UpdateCheck {
 
     private static func noticePeek(topic: String) -> Peek {
         Peek(symbol: "checkmark.shield.fill", tint: .purple, title: String(localized: "Checking for updates daily"),
-             subtitle: String(localized: "No IDs, only a daily count of Macs"), duration: .seconds(4),
-             mustBeSeen: true, source: peekSource, topic: topic)
+             subtitle: String(localized: "No IDs, only a daily count of Macs"), duration: noticePeekDuration,
+             mustBeSeen: true, source: peekSource, topic: topic, mascot: .updateNotice)
     }
 
     // MARK: - The check itself

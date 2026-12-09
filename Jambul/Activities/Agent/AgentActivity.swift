@@ -95,6 +95,10 @@ final class AgentActivity: IslandActivity {
     static let questionTool = "AskUserQuestion"
     /// How long a request for the owner, a permission or a question, shows as a peek.
     static let requestPeekDuration: Duration = .seconds(5)
+    /// How long a finished turn, or several finished together, shows as a peek.
+    static let donePeekDuration: Duration = .seconds(4)
+    /// How long a turn that failed shows as a peek.
+    static let stoppedPeekDuration: Duration = .seconds(4)
 
     let id = "agent"
     var title: String { String(localized: "Sessions") }
@@ -463,7 +467,7 @@ final class AgentActivity: IslandActivity {
             activities?.peek(Peek(symbol: isQuestion ? "questionmark.bubble.fill" : "hand.raised.fill", tint: .yellow,
                                   title: title, subtitle: session.step, duration: Self.requestPeekDuration, mustBeSeen: true,
                                   source: id, topic: session.id, motion: .pulse, priority: .request,
-                                  mascot: .needsYou))
+                                  mascot: isQuestion ? .asksYou : .needsYou))
         case .done:
             // Behind another session's request, if one waits: its peek must be seen, so this one follows it.
             let took = session.turnStartedAt.map { now().timeIntervalSince($0) }
@@ -475,13 +479,14 @@ final class AgentActivity: IslandActivity {
             postCompletion(Peek(symbol: "checkmark.circle.fill", tint: session.provider.brandColor,
                                 title: String(localized: "\(done) · \(session.project)"), detail: took.map(Self.duration),
                                 subtitle: session.reply ?? session.workSummary ?? session.provider.sessionName,
-                                duration: .seconds(4), source: id, topic: session.id, logos: [Self.logo(session)],
-                                emphasis: done, motion: .complete), for: session.id)
+                                duration: Self.donePeekDuration, source: id, topic: session.id,
+                                logos: [Self.logo(session)], emphasis: done, motion: .complete, mascot: .done),
+                           for: session.id)
         case .failed:
             activities?.peek(Peek(symbol: "exclamationmark.circle.fill", tint: .red,
                                   title: String(localized: "Stopped · \(name)"), subtitle: session.reply,
-                                  duration: .seconds(4), mustBeSeen: true, source: id, topic: session.id,
-                                  motion: .shake))
+                                  duration: Self.stoppedPeekDuration, mustBeSeen: true, source: id, topic: session.id,
+                                  motion: .shake, mascot: .sessionStopped))
         default:
             break
         }
@@ -512,8 +517,9 @@ final class AgentActivity: IslandActivity {
                                       tint: providers.count == 1 ? providers.first?.brandColor ?? .white : .white,
                                       title: String(localized: "\(peeks.count) sessions finished"),
                                       subtitle: projects.isEmpty ? nil : projects.joined(separator: " · "),
-                                      duration: .seconds(4), source: id, topic: "completed",
-                                      logos: finished.prefix(3).map(Self.logo), motion: .complete))
+                                      duration: Self.donePeekDuration, source: id, topic: "completed",
+                                      logos: finished.prefix(3).map(Self.logo), motion: .complete,
+                                      mascot: .sessionsDone))
             }
         }
     }

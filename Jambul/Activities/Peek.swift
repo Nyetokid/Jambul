@@ -21,7 +21,7 @@ struct Peek: Identifiable, Equatable {
     /// What the news is about within its activity, like one of several agent sessions. A newer peek replaces only one on
     /// the same topic, and taking peeks back can name one.
     var topic: String?
-    /// An AI tool's symbol shown in place of `symbol`.
+    /// An AI tool's symbol shown in place of `symbol`, or before the title when Si Jambul takes the icon's place.
     var logo: UsageProvider?
     /// The AI tools' symbols that make up the icon for `complete`: the sessions that finished, up to three.
     var logos: [PeekLogo] = []
@@ -33,10 +33,20 @@ struct Peek: Identifiable, Equatable {
     var motion: PeekMotion = .none
     /// Orders peeks waiting for a turn. A must-see peek already on screen keeps its time.
     var priority: PeekPriority = .normal
-    /// Si Jambul peeking over the island's edge in place of the symbol, for the few moments worth it. The island shows
-    /// the plain peek instead when the bird is off in Settings, with Reduce Motion, while the island is out for a
-    /// full-screen app, and when the same moment brought the bird in the last ten minutes.
+    /// The moment Si Jambul comes for, peeking over the island's edge in place of the icon. The island shows the plain
+    /// peek instead when the bird is off in Settings, with Reduce Motion, while the island is out for a full-screen app,
+    /// and when the same moment brought the bird in the last ten minutes.
     var mascot: Mascot?
+    /// The clip the bird comes up with, which the island picks from the moment's as the peek shows; nil while the peek
+    /// shows plain.
+    var mascotIntro: MascotIntro?
+
+    /// The AI tools the peek's icon names, each once, in order: the sessions that finished, or the subscription.
+    var titleLogos: [PeekLogo] {
+        let all = logos.isEmpty ? logo.map { [PeekLogo(provider: $0, name: $0.displayName)] } ?? [] : logos
+        var seen = Set<UsageProvider>()
+        return all.filter { seen.insert($0.provider).inserted }
+    }
 }
 
 enum PeekPriority: Int {

@@ -267,16 +267,18 @@ final class UsageActivity: IslandActivity {
         case .warning80:
             return Peek(symbol: "gauge.with.dots.needle.67percent", tint: .yellow, title: "\(name) \(percent)",
                         detail: resets, duration: warningPeekDuration, source: source,
-                        logo: alert.provider, progress: alert.used, emphasis: percent, motion: .spin)
+                        logo: alert.provider, progress: alert.used, emphasis: percent, motion: .spin, mascot: .usageHigh)
         case .warning95:
             return Peek(symbol: "gauge.with.dots.needle.100percent", tint: .red, title: "\(name) \(percent)",
                         detail: resets, duration: urgentPeekDuration, mustBeSeen: true, source: source,
-                        logo: alert.provider, progress: alert.used, emphasis: percent, motion: .pulse)
+                        logo: alert.provider, progress: alert.used, emphasis: percent, motion: .pulse,
+                        mascot: .usageUrgent)
         case .out:
             let back = alert.resetsAt.map { backText($0, now: now) }
             return Peek(symbol: "gauge.with.dots.needle.100percent", tint: .red,
                         title: String(localized: "\(name) is out"), detail: back, duration: urgentPeekDuration,
-                        mustBeSeen: true, source: source, logo: alert.provider, progress: 1, motion: .sleep)
+                        mustBeSeen: true, source: source, logo: alert.provider, progress: 1, motion: .sleep,
+                        mascot: .usageOut)
         case .back:
             return Peek(symbol: "gauge.with.dots.needle.0percent", tint: alert.provider.brandColor,
                         title: String(localized: "\(name) is back"), detail: String(localized: "limit reset"),

@@ -23,11 +23,118 @@ struct MascotTests {
              source: "timer", mascot: mascot)
     }
 
-    @Test func aMomentWorthItBringsTheBirdInATallerPeek() {
+    @Test func aMomentBringsTheBirdInATallerPeek() {
         let model = makeModel()
         activities.peek(peek(.timerDone))
         #expect(model.peek?.mascot == .timerDone)
+        #expect(model.peek?.mascotIntro == .timer)
         #expect(model.layout.size == CGSize(width: 340, height: 32 + IslandLayout.mascotPeekRoom))
+    }
+
+    /// A peek handed to the island as it's made, as the previews do, never had a clip picked for it, so it shows plain,
+    /// and at a plain peek's size: the bird's room and the bird come together or not at all.
+    @Test func aPeekWithoutAClipIsLaidOutPlain() {
+        let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 180, height: 32), compactHeight: 33),
+                                activities: activities, presentation: .peek, peek: peek(.timerDone))
+        #expect(model.peek?.mascotIntro == nil)
+        #expect(model.layout.size == IslandLayout(.peek, notch: model.notch, compactSlotWidth: nil).size)
+    }
+
+    @Test func everyMomentHasAClip() {
+        for mascot in Mascot.allCases {
+            #expect(!mascot.intros.isEmpty, "\(mascot)")
+        }
+    }
+
+    /// A moment with several clips comes with another each time, never the same twice in a row, and uses them all.
+    @Test func aMomentWithSeveralClipsTakesTurns() throws {
+        let model = makeModel()
+        let clock = TestClock()
+        model.mascotClock = { clock.now }
+        var picks = [0, 1, 1, 0, 1, 0].makeIterator()
+        model.mascotPick = { _ in picks.next() ?? 0 }
+        var shown: [MascotIntro] = []
+        for _ in 0..<6 {
+            activities.peek(peek(.done, duration: .seconds(4)))
+            shown.append(try #require(model.peek?.mascotIntro))
+            clock.now += IslandModel.mascotRest
+        }
+        #expect(Set(shown) == Set(Mascot.done.intros))
+        for (before, after) in zip(shown, shown.dropFirst()) {
+            #expect(before != after)
+        }
+    }
+
+    /// Each moment keeps its own count, so two that share a clip, like a low battery and Keep Awake turning off with
+    /// it, each bring the bird.
+    @Test func momentsSharingAClipKeepTheirOwnCount() {
+        let model = makeModel()
+        activities.peek(peek(.batteryLow, mustBeSeen: true))
+        #expect(model.peek?.mascotIntro == .sleepy)
+        activities.peek(peek(.keepAwakeOff))
+        #expect(model.peek?.mascot == .keepAwakeOff)
+        #expect(model.peek?.mascotIntro == .sleepy)
+    }
+
+    /// The bird takes the icon's place, so a peek about an AI tool names it with its symbol beside the title, once
+    /// for each tool, read out as its icon would read it.
+    @Test func thePeekNamesItsAIToolsBesideTheBird() {
+        #expect(Mascot.done.samplePeek.titleLogos.map(\.provider) == [.claude])
+        #expect(Mascot.sessionsDone.samplePeek.titleLogos.map(\.provider) == [.claude, .codex, .antigravity])
+        #expect(Mascot.usageHigh.samplePeek.titleLogos == [PeekLogo(provider: .codex, name: "Codex")])
+        #expect(Mascot.timerDone.samplePeek.titleLogos.isEmpty)
+        var twoClaudes = Mascot.sessionsDone.samplePeek
+        twoClaudes.logos = [PeekLogo(provider: .claude, name: "Claude Code"), PeekLogo(provider: .claude, name: "Claude Code")]
+        #expect(twoClaudes.titleLogos == [PeekLogo(provider: .claude, name: "Claude Code")])
+    }
+
+    /// A second session finishing as the first one's peek shows with the bird follows it, rather than take the bird
+    /// away mid-peek, and comes without one, within the first one's ten minutes. Other news still takes over at once.
+    @Test func newsOfTheSameKindFollowsTheBird() async throws {
+        let model = makeModel()
+        var first = peek(.done, duration: .milliseconds(400))
+        var second = peek(.done, duration: .milliseconds(400))
+        (first.source, first.topic, second.source, second.topic) = ("agent", "a", "agent", "b")
+        activities.peek(first)
+        #expect(model.peek?.mascotIntro != nil)
+        activities.peek(second)
+        #expect(model.peek?.id == first.id)
+        try await waitUntil { model.peek?.id == second.id }
+        #expect(model.peek?.mascotIntro == nil)
+
+        var other = peek(.usageHigh, duration: .seconds(3))
+        other.source = "usage.codex"
+        activities.peek(other)
+        #expect(model.peek?.id == other.id)
+        #expect(model.peek?.mascotIntro == .hmm)
+    }
+
+    /// A clip forced for one peek, as the Debug menu does, stays with that peek: one that shows plain leaves nothing
+    /// behind for the next bird.
+    @Test func aForcedClipStaysWithItsPeek() {
+        let model = makeModel()
+        model.mascotPick = { _ in 0 }
+        let sample = peek(.done)
+        model.nextMascotIntro = (sample.id, .doneClap)
+        model.showsMascot = false
+        activities.peek(sample)
+        #expect(model.peek?.mascotIntro == nil)
+
+        model.showsMascot = true
+        activities.peek(peek(.timerDone))
+        #expect(model.peek?.mascotIntro == .timer)
+        activities.peek(peek(.done))
+        #expect(model.peek?.mascotIntro == .doneNod)
+    }
+
+    /// Only the island picks the clip: one sent along without a moment is dropped, and the peek shows plain.
+    @Test func aClipWithoutAMomentShowsPlain() {
+        let model = makeModel()
+        var sent = peek(nil)
+        sent.mascotIntro = .doneClap
+        activities.peek(sent)
+        #expect(model.peek?.mascotIntro == nil)
+        #expect(model.layout.size == IslandLayout(.peek, notch: model.notch, compactSlotWidth: nil).size)
     }
 
     @Test func thePeekWithTheBirdFitsTheIslandsWindow() {
@@ -47,6 +154,7 @@ struct MascotTests {
         activities.peek(peek(.timerDone))
         #expect(model.peek?.title == "Timer done")
         #expect(model.peek?.mascot == nil)
+        #expect(model.peek?.mascotIntro == nil)
         #expect(model.layout.size == IslandLayout(.peek, notch: model.notch, compactSlotWidth: nil).size)
     }
 
@@ -100,6 +208,24 @@ struct MascotTests {
         model.visibilityMayHaveChanged()
         #expect(model.presentation == .peek)
         #expect(model.peek?.mascot == .timerDone)
+    }
+
+    /// Nobody saw the bird before the screen locked, so the peek comes back with the same clip, not the next one.
+    @Test func aPeekBackAfterALockKeepsItsClip() throws {
+        let model = makeModel()
+        let screen = TestScreen()
+        model.canBeSeen = { screen.canBeSeen }
+        var picks = [2, 0].makeIterator()
+        model.mascotPick = { _ in picks.next() ?? 0 }
+        activities.peek(peek(.done, mustBeSeen: true))
+        let first = try #require(model.peek?.mascotIntro)
+
+        screen.canBeSeen = false
+        model.islandWentOutOfSight()
+        screen.canBeSeen = true
+        model.visibilityMayHaveChanged()
+        #expect(model.presentation == .peek)
+        #expect(model.peek?.mascotIntro == first)
     }
 
     /// A timer never fires early, so however slow the machine, the bird can't start ducking before its time. The phases
@@ -218,7 +344,7 @@ struct MascotTests {
     // MARK: The player
 
     @Test func thePlayerDucksOnceAndThenHoldsTheRestPose() {
-        let view = MascotPlayerView(mascot: .timerDone)
+        let view = MascotPlayerView(intro: .timer)
         defer { view.stop() }
         #expect(!view.showsDuck)
         #expect(view.isLooping)
@@ -231,9 +357,19 @@ struct MascotTests {
         #expect(!view.isLooping)
     }
 
+    /// The duck fades in over the loop rather than cut over in a frame: the loop can be up to 0.6 pt off the duck's
+    /// first pose, mid-breath or mid-blink, which read as a hitch.
+    @Test func theDuckFadesInOverTheLoop() {
+        let view = MascotPlayerView(intro: .timer)
+        defer { view.stop() }
+        view.phase = .leaving
+        #expect(view.showsDuck)
+        #expect(view.showsLoop)
+    }
+
     /// The duck's first frame is the rest pose, so holding from the loop shows it, still, and nothing plays any more.
     @Test func holdingFromTheLoopShowsTheRestPoseStill() {
-        let view = MascotPlayerView(mascot: .needsYou)
+        let view = MascotPlayerView(intro: .needs)
         defer { view.stop() }
         view.phase = .holding
         #expect(view.showsDuck)
@@ -242,7 +378,7 @@ struct MascotTests {
     }
 
     @Test func nobodyLookingHoldsThePlayer() {
-        let view = MascotPlayerView(mascot: .limitBack)
+        let view = MascotPlayerView(intro: .back)
         defer { view.stop() }
         view.isVisible = false
         #expect(!view.isLooping)
@@ -253,8 +389,8 @@ struct MascotTests {
     }
 
     @Test func everyClipShipsWithTheApp() {
-        for mascot in Mascot.allCases {
-            #expect(mascot.intro != nil, "\(mascot)")
+        for intro in MascotIntro.allCases {
+            #expect(intro.url != nil, "\(intro)")
         }
         #expect(Mascot.rest != nil)
         #expect(Mascot.duck != nil)
@@ -267,33 +403,58 @@ struct MascotTests {
         let duckLength = try await AVURLAsset(url: duck).load(.duration).seconds
         #expect(abs(duckLength - Motion.Mascot.duck / .seconds(1)) < 1.0 / 60)
 
-        let peekLength: [Mascot: Duration] = [
-            .timerDone: TimerActivity.donePeekDuration, .needsYou: AgentActivity.requestPeekDuration,
-            .limitBack: UsageActivity.warningPeekDuration, .newVersion: UpdateCheck.versionPeekDuration,
-        ]
         let playerStart = 0.25
         for mascot in Mascot.allCases {
-            let intro = try #require(mascot.intro)
-            let introLength = try await AVURLAsset(url: intro).load(.duration).seconds
-            let ducksAt = (try #require(peekLength[mascot]) - Motion.Mascot.duck) / .seconds(1)
-            #expect(introLength + playerStart < ducksAt, "\(mascot)")
+            // As long as the real peek: theSamplePeeksLastAsLongAsTheRealOnes.
+            let ducksAt = (mascot.samplePeek.duration - Motion.Mascot.duck) / .seconds(1)
+            for intro in mascot.intros {
+                let introLength = try await AVURLAsset(url: try #require(intro.url)).load(.duration).seconds
+                #expect(introLength + playerStart < ducksAt, "\(mascot), \(intro)")
+            }
         }
     }
 
-    /// The longest line beside the bird today, "is out"'s second, fits the room there with a little to spare.
+    /// The room beside the bird is narrower than a plain peek's. A detail without room beside its title opens the
+    /// second line instead, as a 12-hour clock's time does beside "Claude 95%"; every title fits on its own, with its
+    /// AI tools' symbols; and the longest second line, "is out"'s, fits with a little to spare.
     @Test func theLinesBesideTheBirdHaveRoom() {
-        let room = 340 - IslandLayout.mascotTextInset - IslandLayout.peekInset
+        let room = IslandLayout.mascotLinesRoom
+        var urgent = Mascot.usageUrgent.samplePeek
+        urgent.detail = "resets 10:42 PM"
+        var out = Mascot.usageOut.samplePeek
+        out.detail = "back at 10:42 PM"
+        var memory = Mascot.outOfMemory.samplePeek
+        memory.detail = "63.2 GB"
+        for peek in Mascot.allCases.map(\.samplePeek) + [urgent, out, memory] {
+            #expect(PeekLines.titleLineWidth(peek) <= room, "\(peek.title)")
+        }
+        #expect(PeekLines.arrangement(urgent, besideMascot: true) == (nil, "resets 10:42 PM"))
+        #expect(PeekLines.arrangement(out, besideMascot: true) == (nil, "back at 10:42 PM"))
+        let done = Mascot.done.samplePeek
+        #expect(PeekLines.arrangement(done, besideMascot: true) == (done.detail, done.subtitle))
+        // A plain peek has the room.
+        #expect(PeekLines.arrangement(urgent, besideMascot: false) == ("resets 10:42 PM", nil))
         let line = NSAttributedString(string: "Get it from the bird in the menu bar",
                                       attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)])
         #expect(line.size().width + 4 <= room)
     }
 
     @Test func theSamplePeeksLastAsLongAsTheRealOnes() {
-        #expect(Mascot.timerDone.samplePeek.duration == TimerActivity.donePeekDuration)
-        #expect(Mascot.needsYou.samplePeek.duration == AgentActivity.requestPeekDuration)
-        #expect(Mascot.limitBack.samplePeek.duration == UsageActivity.warningPeekDuration)
-        #expect(Mascot.newVersion.samplePeek.duration == UpdateCheck.versionPeekDuration)
+        let real: [Mascot: Duration] = [
+            .timerDone: TimerActivity.donePeekDuration, .needsYou: AgentActivity.requestPeekDuration,
+            .asksYou: AgentActivity.requestPeekDuration, .limitBack: UsageActivity.warningPeekDuration,
+            .newVersion: UpdateCheck.versionPeekDuration, .updateNotice: UpdateCheck.noticePeekDuration,
+            .done: AgentActivity.donePeekDuration, .sessionsDone: AgentActivity.donePeekDuration,
+            .sessionStopped: AgentActivity.stoppedPeekDuration, .usageHigh: UsageActivity.warningPeekDuration,
+            .usageUrgent: UsageActivity.urgentPeekDuration, .usageOut: UsageActivity.urgentPeekDuration,
+            .charging: BatteryActivity.peekDuration, .onBattery: BatteryActivity.peekDuration,
+            .fullyCharged: BatteryActivity.peekDuration, .batteryLow: BatteryActivity.lowPeekDuration,
+            .runningHot: SystemActivity.peekDuration, .tooHot: BatteryActivity.lowPeekDuration,
+            .workingHard: SystemActivity.peekDuration, .outOfMemory: BatteryActivity.lowPeekDuration,
+            .keepAwakeOff: KeepAwakeActivity.offPeekDuration,
+        ]
         for mascot in Mascot.allCases {
+            #expect(mascot.samplePeek.duration == real[mascot], "\(mascot)")
             #expect(mascot.samplePeek.mascot == mascot)
         }
     }

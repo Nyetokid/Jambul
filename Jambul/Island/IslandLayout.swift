@@ -100,6 +100,8 @@ struct IslandLayout {
     static let peekSubtitleHeight: CGFloat = 16
     /// From a peek's side to its content.
     static let peekInset: CGFloat = 22
+    /// A peek is at least this wide, and as wide as the island beside the notch if that is wider.
+    static let peekWidth: CGFloat = 340
 
     /// A peek with Si Jambul is this much taller than the notch: room for the bird above the island's edge, and for two
     /// lines beside it.
@@ -107,9 +109,11 @@ struct IslandLayout {
     /// The bird's clip, which stands on the island's bottom edge.
     static let mascotSize = CGSize(width: 80, height: 96)
     /// From the peek's left side to the bird's clip, and to the lines beside it, which start where the clip ends: the
-    /// bird's wing reaches about 95 pt as it points at them.
+    /// bird's wing reaches about 99 pt as it waves or points at them.
     static let mascotInset: CGFloat = 26
     static let mascotTextInset: CGFloat = 106
+    /// The room for the lines beside the bird in the narrowest peek.
+    static let mascotLinesRoom = peekWidth - mascotTextInset - peekInset
 
     /// - Parameters:
     ///   - compactSlotWidth: The width of the slot right of the notch, or `nil` when nothing is live.
@@ -140,7 +144,7 @@ struct IslandLayout {
             xOffset = offset
         case .peek:
             let below = peekHasMascot ? Self.mascotPeekRoom : 38 + (peekHasSubtitle ? Self.peekSubtitleHeight : 0)
-            self.init(size: CGSize(width: max(340, resting.width), height: notch.size.height + below),
+            self.init(size: CGSize(width: max(Self.peekWidth, resting.width), height: notch.size.height + below),
                       topRadius: 10, bottomRadius: 24)
         case .expanded:
             self.init(size: Self.expandedSize(showsClock: showsClock), topRadius: 14, bottomRadius: 32)

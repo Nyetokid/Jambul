@@ -95,9 +95,10 @@ final class IslandController: NSObject {
     }
 
     #if DEBUG
-    /// For trying Si Jambul's moments on the notch one after another.
-    func forgetMascotVisits() {
+    /// For trying Si Jambul's moments on the notch one after another: `peek` brings the bird with the clip given.
+    func prepareMascotSample(_ intro: MascotIntro, for peek: Peek) {
         model.forgetMascotVisits()
+        model.nextMascotIntro = (peek.id, intro)
     }
     #endif
 

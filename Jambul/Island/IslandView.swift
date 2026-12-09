@@ -32,8 +32,8 @@ struct IslandView: View {
                 }
                 if presentation == .peek, let peek = model.peek {
                     Group {
-                        if let mascot = peek.mascot {
-                            MascotPeekContent(peek: peek, mascot: mascot, notch: notch, phase: model.mascotPhase)
+                        if let intro = peek.mascotIntro {
+                            MascotPeekContent(peek: peek, intro: intro, notch: notch, phase: model.mascotPhase)
                         } else {
                             PeekContent(peek: peek)
                                 .padding(.top, notch.size.height + 8)

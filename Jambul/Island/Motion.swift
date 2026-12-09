@@ -223,6 +223,10 @@ enum Motion {
     enum Mascot {
         /// The duck clip, 23 frames at 60 fps: the bird starts it this long before its peek closes.
         static let duck: Duration = .milliseconds(383)
+        /// The duck clip fades in over the rest loop this long, six frames, as the bird leaves or holds still: the loop
+        /// can be mid-breath, mid-tilt or mid-blink, up to 0.6 pt off the duck's first pose, which cut over in a single
+        /// frame read as a hitch (measured).
+        static let handover: TimeInterval = 0.1
     }
 
     /// Coding sessions: a finished turn's badge, a failed turn's peek shaking its head, and a working session's ring in
