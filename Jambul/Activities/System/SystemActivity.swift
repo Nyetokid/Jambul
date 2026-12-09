@@ -323,7 +323,7 @@ final class SystemActivity: IslandActivity {
                         duration: isCritical ? BatteryActivity.lowPeekDuration : Self.peekDuration,
                         mustBeSeen: isCritical, source: id, topic: topic.rawValue,
                         emphasis: isCritical ? String(localized: "too hot") : String(localized: "hot"), motion: .pulse,
-                        priority: isCritical ? .system : .normal)
+                        priority: isCritical ? .system : .normal, mascot: isCritical ? .tooHot : .runningHot)
         case .memory:
             return Peek(symbol: "memorychip", tint: .red, title: String(localized: "Mac is out of memory"),
                         detail: details.memory.map { Self.bytes($0.used) },
@@ -332,14 +332,15 @@ final class SystemActivity: IslandActivity {
                         },
                         duration: BatteryActivity.lowPeekDuration, mustBeSeen: true, source: id,
                         topic: topic.rawValue, progress: details.memory?.fraction,
-                        emphasis: String(localized: "out of memory"), motion: .pulse, priority: .system)
+                        emphasis: String(localized: "out of memory"), motion: .pulse, priority: .system,
+                        mascot: .outOfMemory)
         case .busy:
             return Peek(symbol: "cpu", tint: .yellow, title: String(localized: "Mac is working hard"),
                         detail: Duration.seconds(Int(max(busyFor, 0)))
                             .formatted(.units(allowed: [.minutes], width: .abbreviated)),
                         subtitle: details.app.map { String(localized: "\(Self.shortName($0.name)) uses the most CPU") },
                         duration: Self.peekDuration, source: id, topic: topic.rawValue,
-                        emphasis: String(localized: "working hard"))
+                        emphasis: String(localized: "working hard"), mascot: .workingHard)
         }
     }
 

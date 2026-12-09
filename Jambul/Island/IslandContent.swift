@@ -75,25 +75,77 @@ struct PeekContent: View {
 /// line has the peek's whole width.
 struct PeekLines: View {
     let peek: Peek
+    /// Beside Si Jambul, who takes the place of the peek's icon: the AI tools' symbols it held go before the title, and
+    /// a detail without room beside the title opens the second line, the room there being narrower.
+    var besideMascot = false
+
+    /// The fonts the title and the detail are drawn in, for measuring them.
+    private static let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    private static let detailFont = NSFont.systemFont(ofSize: 13, weight: .medium)
+    /// Each symbol before the title, and the space after it.
+    private static let logoSize: CGFloat = 11.5, logoSpacing: CGFloat = 4
+    /// Between the title and the detail: the line's spacing on both sides of a spacer at least this wide.
+    private static let lineSpacing: CGFloat = 10, minimumGap: CGFloat = 8
 
     var body: some View {
+        let lines = Self.arrangement(peek, besideMascot: besideMascot)
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                title
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer(minLength: 8)
-                if let detail = peek.detail {
+            HStack(alignment: .firstTextBaseline, spacing: Self.lineSpacing) {
+                HStack(alignment: .firstTextBaseline, spacing: Self.logoSpacing) {
+                    if besideMascot {
+                        ForEach(peek.titleLogos, id: \.provider) { logo in
+                            // Standing on the title's baseline, as tall as its capitals.
+                            ProviderSymbol(provider: logo.provider, size: Self.logoSize, name: logo.name)
+                                .alignmentGuide(.firstTextBaseline) {
+                                    $0[.bottom] - $0.height * ProviderSymbolShape.baselineInset(logo.provider)
+                                }
+                        }
+                    }
+                    title
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                Spacer(minLength: Self.minimumGap)
+                if let detail = lines.detail {
                     Text(detail)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
             }
-            if let subtitle = peek.subtitle {
-                Text(subtitle)
+            if let second = lines.second {
+                Text(second)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    /// What the lines hold: the detail beside the title and the second line under them, or, beside Si Jambul without
+    /// room for the detail there, the detail opening the second line.
+    static func arrangement(_ peek: Peek, besideMascot: Bool) -> (detail: String?, second: String?) {
+        guard besideMascot, !detailFitsBesideTitle(peek) else { return (peek.detail, peek.subtitle) }
+        return (nil, detailOpening(peek.subtitle, with: peek.detail))
+    }
+
+    /// Whether the title, with the symbols before it, and the detail fit on one line beside Si Jambul, measured in the
+    /// fonts they're drawn in.
+    static func detailFitsBesideTitle(_ peek: Peek, room: CGFloat = IslandLayout.mascotLinesRoom) -> Bool {
+        guard let detail = peek.detail else { return true }
+        return titleLineWidth(peek) + 2 * lineSpacing + minimumGap + width(detail, in: detailFont) <= room
+    }
+
+    /// The second line with the detail before it, for a detail without room beside the title.
+    private static func detailOpening(_ subtitle: String?, with detail: String?) -> String? {
+        let parts = [detail, subtitle].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// The title beside Si Jambul, with the AI tools' symbols before it.
+    static func titleLineWidth(_ peek: Peek) -> CGFloat {
+        CGFloat(peek.titleLogos.count) * (logoSize + logoSpacing) + width(peek.title, in: titleFont)
+    }
+
+    private static func width(_ string: String, in font: NSFont) -> CGFloat {
+        NSAttributedString(string: string, attributes: [.font: font]).size().width.rounded(.up)
     }
 
     /// The title, with its emphasis in the peek's color.

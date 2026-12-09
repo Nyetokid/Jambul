@@ -53,6 +53,7 @@ struct AgentSessionsTests {
         // Both logos, in the order the sessions finished, and their project once.
         #expect(peeks.first?.logos.map(\.provider) == [.codex, .antigravity])
         #expect(peeks.first?.subtitle == "Jambul")
+        #expect(peeks.first?.mascot == .sessionsDone)
     }
 
     @Test func requestPeeksAwaitSystemNoticesAndDisappearWhenAnswered() async throws {

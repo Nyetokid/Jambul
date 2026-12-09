@@ -21,13 +21,15 @@ struct ProviderSymbol: View {
     let provider: UsageProvider
     var size: CGFloat
     var onIsland = true
+    /// What VoiceOver reads, like the session's client; the tool's name otherwise.
+    var name: String?
 
     var body: some View {
         ProviderSymbolShape(provider: provider)
             .fill(color)
             .frame(width: size, height: size)
             .accessibilityElement()
-            .accessibilityLabel(Text(provider.displayName))
+            .accessibilityLabel(Text(name ?? provider.displayName))
     }
 
     private var color: AnyShapeStyle {
@@ -53,6 +55,13 @@ struct ProviderSymbolShape: Shape {
 
     private static let c = outline(of: "C")
     private static let a = outline(of: "A")
+
+    /// How far above the bottom of its square the symbol ends, as a share of the square, for standing it on a line of
+    /// text: a capital fills four fifths of it, centered, and the prompt's underscore lies at three quarters, half its
+    /// stroke below that.
+    static func baselineInset(_ provider: UsageProvider) -> CGFloat {
+        provider == .codex ? 1 - (0.75 + 0.13 / 2) : 0.1
+    }
 
     /// A capital's outline at 100 pt from the system's rounded face, flipped so y grows downward.
     private static func outline(of character: String) -> Path {

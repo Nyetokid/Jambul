@@ -234,6 +234,8 @@ struct UpdateCheckTests {
             try await waitUntil { !first.isChecking }
             let notices = log.peeks.filter { $0.topic == "notice" }
             #expect(notices.map(\.title) == ["Checking for updates daily"])
+            #expect(notices.first?.mascot == .updateNotice)
+            #expect(notices.first?.duration == UpdateCheck.noticePeekDuration)
             #expect(log.peeks.first?.topic == "notice", "before the news it explains")
 
             // Not seen yet: the next launch says it again.

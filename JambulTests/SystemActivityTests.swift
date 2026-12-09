@@ -61,6 +61,8 @@ struct SystemActivityTests {
         #expect(peek.detail == SystemActivity.temperature(96))
         #expect(peek.emphasis == "hot")
         #expect(peek.mustBeSeen == false)
+        #expect(peek.mascot == .runningHot)
+        #expect(peek.duration == SystemActivity.peekDuration)
         #expect(system.isLive)
     }
 
@@ -111,6 +113,8 @@ struct SystemActivityTests {
         #expect(peek.title == "Mac is too hot")
         #expect(peek.mustBeSeen)
         #expect(peek.priority == .system)
+        #expect(peek.mascot == .tooHot)
+        #expect(peek.duration == BatteryActivity.lowPeekDuration)
         // Back and forth between the two says nothing more.
         system.update(heat: .serious)
         system.update(heat: .critical)
@@ -197,6 +201,8 @@ struct SystemActivityTests {
         #expect(peek.detail == SystemActivity.bytes(7_800_000_000))
         #expect(peek.mustBeSeen)
         #expect(peek.progress == 0.975)
+        #expect(peek.mascot == .outOfMemory)
+        #expect(peek.duration == BatteryActivity.lowPeekDuration)
         #expect(system.isLive)
         log.withdrawn = []
         system.update(memory: .normal)
@@ -259,6 +265,8 @@ struct SystemActivityTests {
         let peek = try #require(log.peeks.first)
         #expect(peek.title == "Mac is working hard")
         #expect(peek.subtitle == "Xcode uses the most CPU")
+        #expect(peek.mascot == .workingHard)
+        #expect(peek.duration == SystemActivity.peekDuration)
         #expect(peek.detail == Duration.seconds(600).formatted(.units(allowed: [.minutes], width: .abbreviated)))
         #expect(!system.isLive)
         // It keeps watching for the load to ease off, and says it only once.

@@ -115,6 +115,8 @@ final class IslandModel {
     }
     /// The clock the time between the bird's visits is kept on; tests pass their own.
     @ObservationIgnored var mascotClock: @MainActor () -> ContinuousClock.Instant = { .now }
+    /// Picks one of `count` clips for the bird to come up with; tests pass their own.
+    @ObservationIgnored var mascotPick: @MainActor (_ count: Int) -> Int = { Int.random(in: 0..<$0) }
     /// What Si Jambul does in the peek showing now.
     private(set) var mascotPhase = MascotPhase.playing
     /// Called as the bird starts to duck or holds still, for tests: those phases can be over before a test looks.
@@ -152,9 +154,10 @@ final class IslandModel {
     @ObservationIgnored private var waiting: [WaitingPeek] = []
     /// When the peek showing now is due to close, for lining up the next one behind it.
     @ObservationIgnored private var peekEnds: ContinuousClock.Instant?
-    /// When each moment last brought Si Jambul, and in which peek: that peek shows the bird again if it comes back
-    /// after the screen was locked, since nobody saw it.
-    @ObservationIgnored private var mascotVisits: [Mascot: (at: ContinuousClock.Instant, peek: UUID)] = [:]
+    /// When each moment last brought Si Jambul, in which peek and with which clip: that peek shows the bird again if it
+    /// comes back after the screen was locked, since nobody saw it, and the moment's next peek comes with another clip.
+    @ObservationIgnored private var mascotVisits: [Mascot: (at: ContinuousClock.Instant, peek: UUID, intro: MascotIntro)]
+        = [:]
     /// The peek showing now as it was sent, before the bird was taken out of it: back in line after the screen locks,
     /// it is judged again.
     @ObservationIgnored private var peekAsSent: Peek?
@@ -229,7 +232,7 @@ final class IslandModel {
         IslandLayout(presentation, notch: notch, compactSlotWidth: compactSlotWidth,
                      compactLeadingWidth: compactLeadingWidth,
                      peekHasSubtitle: presentation == .peek && peek?.subtitle != nil,
-                     peekHasMascot: presentation == .peek && peek?.mascot != nil,
+                     peekHasMascot: presentation == .peek && peek?.mascotIntro != nil,
                      showsClock: presentation == .expanded && isFullScreen)
     }
 
@@ -321,8 +324,11 @@ final class IslandModel {
         }
         guard !isHidden || peek.mustBeSeen else { return }
         if presentation == .expanded, peek.priority == .request, sessionRequestIsVisible(peek) { return }
-        if presentation == .peek, let showing = self.peek, showing.mustBeSeen, !showing.isSameNews(as: peek) {
-            // Never cut short a peek the owner must see: this one follows it.
+        if presentation == .peek, let showing = self.peek, !showing.isSameNews(as: peek),
+           showing.mustBeSeen || showing.mascotIntro != nil && showing.mascot == peek.mascot {
+            // Never cut short a peek the owner must see: this one follows it. Nor a bird for news of the same kind, like
+            // a second session finishing as the first one's peek shows: within its ten minutes the newer one would come
+            // without the bird, taking it away mid-peek.
             line(up: peek, until: peek.mustBeSeen ? nil : max(peekEnds ?? .now, .now) + peek.duration)
             return
         }
@@ -501,7 +507,7 @@ final class IslandModel {
             guard pointerRegions.isEmpty else {
                 // Kept under the pointer, the bird holds still in its rest pose, coming back up if it had started to
                 // duck, rather than loop on for as long as the pointer rests there.
-                if self.peek?.mascot != nil { changeMascotPhase(to: .holding) }
+                if self.peek?.mascotIntro != nil { changeMascotPhase(to: .holding) }
                 return
             }
             settle()
@@ -510,32 +516,53 @@ final class IslandModel {
 
     private var resting: IslandPresentation { liveActivities.isEmpty ? .idle : .compact }
 
-    /// How long a moment waits before it brings Si Jambul again, so a session that keeps asking doesn't keep the bird
-    /// popping up.
+    /// How long a moment waits before it brings Si Jambul again, so sessions that keep finishing or asking don't keep
+    /// the bird popping up.
     static let mascotRest: Duration = .seconds(10 * 60)
 
     /// `peek` as it shows: with Si Jambul only when the owner wants the bird, Reduce Motion is off, the island isn't
     /// out for a full-screen app, and the same moment hasn't brought the bird in a while, unless in this very peek.
     private func withMascotIfItMayShow(_ peek: Peek) -> Peek {
-        guard let mascot = peek.mascot else { return peek }
+        var plain = peek
+        plain.mascot = nil
+        plain.mascotIntro = nil
+        guard let mascot = peek.mascot else { return plain }
         let now = mascotClock()
         let visit = mascotVisits[mascot]
         let isRepeat = visit.map { $0.peek != peek.id && $0.at.duration(to: now) < Self.mascotRest } ?? false
-        guard showsMascot, !reducesMotion(), !isHidden, !isRepeat else {
-            var plain = peek
-            plain.mascot = nil
-            return plain
-        }
+        guard showsMascot, !reducesMotion(), !isHidden, !isRepeat else { return plain }
+        let intro = visit.flatMap { $0.peek == peek.id ? $0.intro : nil }
+            ?? nextIntro(for: mascot, after: visit?.intro, peek: peek.id)
+        // A clip missing from the app would leave the bird's room empty.
+        guard intro.url != nil else { return plain }
+        var shown = peek
+        shown.mascotIntro = intro
         // Counted from the latest time the owner saw it, the same peek back after a lock too.
-        mascotVisits[mascot] = (now, peek.id)
-        return peek
+        mascotVisits[mascot] = (now, peek.id, intro)
+        Logger.island.notice("Si Jambul, \(mascot.rawValue, privacy: .public) (\(intro.rawValue, privacy: .public))")
+        return shown
+    }
+
+    /// One of the moment's clips, other than the one it came with last time, so a moment with several takes turns
+    /// without repeating itself.
+    private func nextIntro(for mascot: Mascot, after last: MascotIntro?, peek: UUID) -> MascotIntro {
+        #if DEBUG
+        if let forced = nextMascotIntro, forced.peek == peek {
+            nextMascotIntro = nil
+            return forced.intro
+        }
+        #endif
+        let intros = mascot.intros
+        let others = intros.filter { $0 != last }
+        let choices = others.isEmpty ? intros : others
+        return choices[min(max(mascotPick(choices.count), 0), choices.count - 1)]
     }
 
     /// Lets the bird duck below the edge for the last moments of its peek, which closes as it disappears. Under the
     /// pointer then, the peek stays, and so does the bird, until it leaves with the rest of the peek.
     private func letMascotLeave(_ peek: Peek) {
         mascotTask?.cancel()
-        guard peek.mascot != nil else { return }
+        guard peek.mascotIntro != nil else { return }
         let id = peek.id
         mascotTask = Task { [weak self] in
             try? await Task.sleep(for: peek.duration - Motion.Mascot.duck, tolerance: Motion.timerTolerance)
@@ -552,6 +579,9 @@ final class IslandModel {
     }
 
     #if DEBUG
+    /// The clip the bird comes up with in the given peek, whatever its moment, for trying each on the notch.
+    @ObservationIgnored var nextMascotIntro: (peek: UUID, intro: MascotIntro)?
+
     /// Forgets when each moment last brought the bird, for trying them on the notch one after another.
     func forgetMascotVisits() {
         mascotVisits.removeAll()

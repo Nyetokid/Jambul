@@ -109,6 +109,7 @@ final class KeepAwakeActivity: IslandActivity {
     func agentsFinished(_ provider: UsageProvider) {
         guard isOn, untilAgentsFinish else { return }
         Logger.activities.notice("keep awake off, agents finished")
+        // Without Si Jambul: the peek for how the turn ended takes its place half a second later, with its own bird.
         activities?.peek(Peek(symbol: "eye.slash.fill", tint: tint, title: String(localized: "Keep Awake off"),
                               detail: String(localized: "\(provider.sessionName) finished"),
                               duration: Self.offPeekDuration, source: id, motion: .smilingEyes))
@@ -168,7 +169,7 @@ final class KeepAwakeActivity: IslandActivity {
         // In the same turn as the change, as the center asks. It follows the battery's own warning.
         activities?.peek(Peek(symbol: "eye.slash.fill", tint: tint, title: String(localized: "Keep Awake off"),
                               detail: String(localized: "Battery \(state.percent)%"), duration: Self.offPeekDuration,
-                              mustBeSeen: true, source: id, motion: .tiredEyes))
+                              mustBeSeen: true, source: id, motion: .tiredEyes, mascot: .keepAwakeOff))
         stop(.tired)
     }
 

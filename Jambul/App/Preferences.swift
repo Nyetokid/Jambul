@@ -71,7 +71,7 @@ final class Preferences {
         didSet { save(warnsAboutSystem, for: .warnsAboutSystem) }
     }
 
-    /// Whether Si Jambul peeks over the island for the few moments worth it (`Peek.mascot`).
+    /// Whether Si Jambul peeks over the island with the peeks (`Peek.mascot`).
     var showsMascot: Bool {
         didSet { save(showsMascot, for: .showsMascot) }
     }

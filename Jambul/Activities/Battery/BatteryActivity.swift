@@ -13,6 +13,8 @@ final class BatteryActivity: IslandActivity {
     static let lowLevels = [20, 5]
     /// A warning the owner must see, shown as long as the end of a timer.
     static let lowPeekDuration: Duration = .seconds(5)
+    /// Charging, on battery and fully charged: long enough for Si Jambul to come up and glance at the news.
+    static let peekDuration: Duration = .seconds(3)
 
     let id = "battery"
     var isLive: Bool { false }
@@ -125,16 +127,17 @@ final class BatteryActivity: IslandActivity {
         let detail = (Double(percent) / 100).formatted(.percent)
         let peek = switch news {
         case .charging:
-            Peek(symbol: "bolt.fill", tint: .green, title: String(localized: "Charging"), detail: detail, source: id)
+            Peek(symbol: "bolt.fill", tint: .green, title: String(localized: "Charging"), detail: detail,
+                 duration: Self.peekDuration, source: id, mascot: .charging)
         case .full:
             Peek(symbol: "battery.100.bolt", tint: .green, title: String(localized: "Fully charged"), detail: detail,
-                 source: id)
+                 duration: Self.peekDuration, source: id, mascot: .fullyCharged)
         case .onBattery:
             Peek(symbol: Self.symbol(for: percent), tint: .white, title: String(localized: "On battery"),
-                 detail: detail, source: id)
+                 detail: detail, duration: Self.peekDuration, source: id, mascot: .onBattery)
         case .low:
             Peek(symbol: Self.symbol(for: percent), tint: .red, title: String(localized: "Low battery"), detail: detail,
-                 duration: Self.lowPeekDuration, mustBeSeen: true, source: id, priority: .system)
+                 duration: Self.lowPeekDuration, mustBeSeen: true, source: id, priority: .system, mascot: .batteryLow)
         }
         Logger.activities.notice("battery: \(peek.title, privacy: .public), \(percent, privacy: .public)%")
         activities?.peek(peek)

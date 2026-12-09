@@ -107,6 +107,8 @@ final class KeepAwakeActivityTests {
             keepAwake.agentsFinished(provider)
         }
         #expect(peeks.list.map(\.detail) == ["Codex finished", "Antigravity finished"])
+        // No bird: the session's own peek, with one, takes its place half a second later.
+        #expect(peeks.list.allSatisfy { $0.mascot == nil })
     }
 
     @Test func turnedOnPlainlyItStaysOnWhenAgentsFinish() {
@@ -162,6 +164,8 @@ final class KeepAwakeActivityTests {
         #expect(peeks.list.first?.mustBeSeen == true)
         #expect(peeks.list.first?.source == keepAwake.id)
         #expect(peeks.list.first?.motion == .tiredEyes)
+        #expect(peeks.list.first?.mascot == .keepAwakeOff)
+        #expect(peeks.list.first?.duration == KeepAwakeActivity.offPeekDuration)
         #expect(keepAwake.closing == .tired)
     }
 

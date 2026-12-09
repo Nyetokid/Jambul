@@ -34,6 +34,9 @@ struct BatteryActivityTests {
         battery.update(pluggedIn(62))
         #expect(log.lines == ["Charging 62%"])
         #expect(log.peeks.first?.mustBeSeen == false)
+        #expect(log.peeks.first?.mascot == .charging)
+        // Long enough for Si Jambul to come up and glance at it.
+        #expect(log.peeks.first?.duration == BatteryActivity.peekDuration)
     }
 
     @Test func pluggingInWhenFullSaysFullyCharged() {
@@ -41,12 +44,16 @@ struct BatteryActivityTests {
         battery.update(pluggedIn(100))
         battery.update(pluggedIn(100))
         #expect(log.lines == ["Fully charged 100%"])
+        #expect(log.peeks.first?.mascot == .fullyCharged)
+        #expect(log.peeks.first?.duration == BatteryActivity.peekDuration)
     }
 
     @Test func unpluggingSaysOnBattery() {
         let battery = battery(startingAt: pluggedIn(80))
         battery.update(onBattery(80))
         #expect(log.lines == ["On battery 80%"])
+        #expect(log.peeks.first?.mascot == .onBattery)
+        #expect(log.peeks.first?.duration == BatteryActivity.peekDuration)
     }
 
     @Test func aLowBatteryWarnsAt20And5Only() {
@@ -65,6 +72,7 @@ struct BatteryActivityTests {
         #expect(peek.mustBeSeen)
         #expect(peek.duration == BatteryActivity.lowPeekDuration)
         #expect(peek.source == battery.id)
+        #expect(peek.mascot == .batteryLow)
     }
 
     @Test func aDropPastBothLevelsWarnsOnce() {

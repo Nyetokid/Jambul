@@ -4,6 +4,10 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+- Si Jambul comes with every peek now, with a move for each kind of news and three that take turns when a session finishes; each kind brings it at most once in ten minutes.
+- Charging, on battery and fully charged peeks stay half a second longer, so the bird has time to come up.
+
 ## [0.10.0] - 2026-12-09
 Si Jambul, a crested bird in 3D, comes to four peeks, and Jambul's code is now under the GPL.
 

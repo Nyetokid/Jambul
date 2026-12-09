@@ -102,6 +102,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Logger.app.error("JAMBUL_START_TIMER=\(value, privacy: .public) isn't a whole number of seconds above 0")
             }
         }
+        // For measuring what Si Jambul costs, and seeing every moment on the notch, without the menu, which costs memory
+        // of its own: pkill -x Jambul; open --env JAMBUL_MASCOT_TOUR=1 Jambul.app
+        if ProcessInfo.processInfo.environment["JAMBUL_MASCOT_TOUR"] != nil {
+            playMascotTour()
+        }
         #endif
     }
 
@@ -475,11 +480,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         menu.addItem(withTitle: "Update Peek", action: nil, keyEquivalent: "").submenu = updatePeeks
         let mascotPeeks = NSMenu()
-        for (index, mascot) in Mascot.allCases.enumerated() {
-            let sample = mascotPeeks.addItem(withTitle: mascot.sampleName, action: #selector(showMascotPeek(_:)),
-                                             keyEquivalent: "")
-            sample.target = self
-            sample.tag = index
+        for (index, sample) in Self.mascotSamples.enumerated() {
+            let item = mascotPeeks.addItem(withTitle: sample.name, action: #selector(showMascotPeek(_:)),
+                                           keyEquivalent: "")
+            item.target = self
+            item.tag = index
         }
         menu.addItem(withTitle: "Si Jambul Peek", action: nil, keyEquivalent: "").submenu = mascotPeeks
         let item = NSMenuItem(title: "Debug", action: nil, keyEquivalent: "")
@@ -519,10 +524,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateCheck.showSample(sender.tag)
     }
 
+    /// Each of Si Jambul's moments, and each of a moment's clips where it has several.
+    private static let mascotSamples: [(name: String, mascot: Mascot, intro: MascotIntro)] = Mascot.allCases.flatMap {
+        mascot in
+        mascot.intros.map { intro in
+            (mascot.intros.count > 1 ? "\(mascot.sampleName) (\(intro.rawValue))" : mascot.sampleName, mascot, intro)
+        }
+    }
+
     /// For trying Si Jambul's moments on the notch one after another, without waiting ten minutes between them.
     @objc private func showMascotPeek(_ sender: NSMenuItem) {
-        island?.forgetMascotVisits()
-        activities.peek(Mascot.allCases[sender.tag].samplePeek)
+        let sample = Self.mascotSamples[sender.tag]
+        let peek = sample.mascot.samplePeek
+        island?.prepareMascotSample(sample.intro, for: peek)
+        activities.peek(peek)
+    }
+
+    /// Every one of Si Jambul's moments and clips, one after another, a second apart, starting ten seconds in so the
+    /// island has settled.
+    private func playMascotTour() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            for sample in Self.mascotSamples {
+                guard let self else { return }
+                Logger.app.notice("Si Jambul tour: \(sample.name, privacy: .public)")
+                let peek = sample.mascot.samplePeek
+                island?.prepareMascotSample(sample.intro, for: peek)
+                activities.peek(peek)
+                try? await Task.sleep(for: peek.duration + .seconds(1))
+            }
+            Logger.app.notice("Si Jambul tour done")
+        }
     }
 
     @objc private func toggleDemoActivity(_ sender: NSMenuItem) {

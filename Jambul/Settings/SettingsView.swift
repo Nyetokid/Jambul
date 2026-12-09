@@ -79,7 +79,7 @@ struct GeneralSettingsView: View {
                 Toggle(isOn: $preferences.showsMascot) {
                     SettingsLabel(
                         "Si Jambul", symbol: "bird",
-                        detail: Text("The crested bird peeks out when a timer ends, a session needs you, a limit is back, or Jambul has an update."))
+                        detail: Text("The crested bird peeks out with the news, at most once in ten minutes for each kind."))
                 }
             }
             Section("Timer") {
