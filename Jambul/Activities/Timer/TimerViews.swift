@@ -282,7 +282,7 @@ private struct TimerCountdown: View {
 /// One `TimelineView` throughout, waiting a day between redraws while nothing counts, so what it draws stays one view
 /// as the countdown starts, pauses or stops, and can move between them on an animation, like the dial's slice.
 ///
-/// Measured on the MacBook Air: about 0.35% CPU while running, and nothing while paused. The system's own timer text
+/// Measured on the MacBook Air: about 1.3% CPU while running, and nothing while paused. The system's own timer text
 /// cost more, and rolling digits kept SwiftUI drawing at 60 fps, with memory growing, for as long as the timer ran.
 struct TimerTicks<Content: View>: View {
     let timer: TimerActivity

@@ -470,8 +470,8 @@ struct AgentActivityTests {
         #expect(agent.shownSessions.first?.state == .stopped)
     }
 
-    /// Waiting on the owner can take as long as they're away; only Esc ends it.
-    @Test func aSessionWaitingOnTheOwnerNeverGoesStale() async throws {
+    /// Waiting on the owner can take as long as they're away, so it outlasts a working session's quiet limit by far.
+    @Test func aSessionWaitingOnTheOwnerOutlastsTheWorkingLimit() async throws {
         let agent = makeAgent(quietCheck: .milliseconds(20), quietRecheck: .milliseconds(20))
         transcript.current = AgentTranscript(wasInterrupted: false, modified: clock.now)
         agent.receive(event(.prompt))
