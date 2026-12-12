@@ -8,6 +8,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 - Si Jambul comes with every peek now, with a move for each kind of news and three that take turns when a session finishes; each kind brings it at most once in ten minutes.
 - Charging, on battery and fully charged peeks stay half a second longer, so the bird has time to come up.
 
+### Fixed
+- A usage limit at 100% keeps its percent sign on the same line in the Usage tab, and reads in full on Home beside a coding session's card.
+
 ## [0.10.0] - 2026-12-09
 Si Jambul, a crested bird in 3D, comes to four peeks, and Jambul's code is now under the GPL.
 

@@ -56,6 +56,25 @@ final class TabAndCardStateTests {
         keepAwake.stop()
     }
 
+    /// A limit that has run out reads "100%", wider than any number before it. Its percent sign stays on the line, so the
+    /// tab is as tall as with the limit at 99%.
+    @Test(arguments: [1, 2, 3])
+    func aLimitAt100PercentKeepsItsPercentSignOnTheLine(subscriptions: Int) {
+        let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+        func height(whenUsed used: Double) -> CGFloat {
+            let usage = UsageActivity(activities: activities)
+            usage.enabled = Array(UsageProvider.allCases.prefix(subscriptions))
+            let resets = Date.now.addingTimeInterval(3 * 3_600)
+            for provider in usage.enabled {
+                usage.record(UsageReading(provider: provider, windows: [
+                    UsageWindow(id: "five_hour", label: "5h", used: used, resetsAt: resets),
+                    UsageWindow(id: "weekly", label: "wk", used: 0.3, resetsAt: resets)], measuredAt: .now))
+            }
+            return NSHostingView(rootView: UsageTab(activity: usage).frame(width: width)).fittingSize.height
+        }
+        #expect(height(whenUsed: 1) == height(whenUsed: 0.99))
+    }
+
     /// A subscription with one limit starts as high as one that has two: centered, it sat lower.
     @Test func usageColumnsStartAtTheSameHeight() throws {
         let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset

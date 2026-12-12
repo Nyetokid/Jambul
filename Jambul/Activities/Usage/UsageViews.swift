@@ -102,7 +102,8 @@ struct ProviderSymbolShape: Shape {
 
 /// The usage limits' card on Home: each subscription the owner turned on, with its symbol and its fullest limit, yellow
 /// from 80% and red from 95% as on the tab. Three leave no room for the card's name, which gives way to them, as the
-/// tab's large numbers do. Like the tab, it asks for numbers that are old as it appears.
+/// tab's large numbers do. One of five cards has no room for "100%" at full size, so a number shrinks to fit rather than
+/// reading "10…". Like the tab, it asks for numbers that are old as it appears.
 private struct UsageHomeCard: View {
     let activity: UsageActivity
 
@@ -128,6 +129,7 @@ private struct UsageHomeCard: View {
             }
         }
         .lineLimit(1)
+        .minimumScaleFactor(0.75)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear { activity.tabDidAppear() }
     }
@@ -307,8 +309,14 @@ private struct UsageBar: View {
                     }
             }
             .frame(height: 4)
-            RollingNumber(UsageActivity.percentText(used), value: used, keeping: .trailing)
-                .frame(width: 28, alignment: .trailing)
+            // As wide as "100%", the most a limit shows, so a limit that has run out keeps its percent sign on the line.
+            Text(verbatim: UsageActivity.percentText(1))
+                .hidden()
+                .accessibilityHidden(true)
+                .overlay(alignment: .trailing) {
+                    RollingNumber(UsageActivity.percentText(used), value: used, keeping: .trailing)
+                }
+                .lineLimit(1)
                 .foregroundStyle(used >= 0.8 ? color : .secondary)
                 .monospacedDigit()
                 .animation(Motion.valueChange, value: UsageActivity.percentText(used))
