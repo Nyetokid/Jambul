@@ -108,6 +108,39 @@ final class HomeTests {
         #expect(height <= inner, "\(count) subscriptions take \(height) pt, with room for \(inner)")
     }
 
+    /// One of five cards, as with a coding session on Home, has no room for "100%" at full size. The number shrinks to
+    /// fit rather than reading "10…", which leaves it as tall as in one of four.
+    @Test func theUsageCardShrinksALimitThatRanOutToFitOneOfFive() throws {
+        let usage = UsageActivity(activities: activities)
+        usage.enabled = [.codex]
+        usage.record(UsageReading(provider: .codex, windows: [
+            UsageWindow(id: "five_hour", label: "5h", used: 1, resetsAt: .now.addingTimeInterval(3 * 3_600))],
+            measuredAt: .now))
+        let padding = HomeCardStyle.padding
+        let content = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+
+        /// The rows, at 2×, that the number's digits take: all that is drawn right of the symbol, above the card's name.
+        func digitRows(cards: Int) throws -> Int {
+            let room = (content - CGFloat(cards - 1) * HomeCardStyle.spacing) / CGFloat(cards)
+                - padding.leading - padding.trailing
+            let renderer = ImageRenderer(content: usage.homeCard
+                .frame(width: room, height: HomeCardStyle.height - padding.top - padding.bottom)
+                .environment(\.colorScheme, .dark).foregroundStyle(.white))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            let width = image.width, height = image.height
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            let context = try #require(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                                 bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            // The symbol is 14 pt wide and 6 pt from the number, which has a line of 17 pt; the name is far below that.
+            let rows = (0..<60).filter { y in (40..<width).contains { pixels[(y * width + $0) * 4 + 3] > 40 } }
+            return try #require(rows.last) - #require(rows.first) + 1
+        }
+        #expect(try digitRows(cards: 5) < digitRows(cards: 4))
+    }
+
     /// Like the usage tab, the card asks for numbers as it appears on Home, and the sources fetch only ones that are old.
     @Test func homeAsksForTheUsageNumbersAsItShowsThem() async throws {
         let usage = UsageActivity(activities: activities)
