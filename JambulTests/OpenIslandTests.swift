@@ -67,7 +67,7 @@ final class OpenIslandTests {
         for side in [Array(tabs.prefix(sides.leading)), Array(tabs.suffix(sides.trailing))] {
             let width = IslandLayout.tabButtonWidth(count: side.count, notch: notch)
             if notchWidth == 179 { #expect(width == IslandLayout.tabButtonSize.width) }
-            let group = NSHostingView(rootView: TabGroupHost(tabs: side, selected: home.id, buttonWidth: width))
+            let group = NSHostingView(rootView: IslandTabGroup(tabs: side, selected: home.id, buttonWidth: width) { _ in })
                 .fittingSize
             #expect(group.width <= room, "\(side.count) tabs are \(group.width) pt wide, with room for \(room)")
             #expect(group.height <= notch.size.height)
@@ -144,6 +144,41 @@ final class OpenIslandTests {
         for beside in stride(from: CGFloat(2), to: IslandLayout.canvasMargin, by: 4) {
             #expect(alpha(x: left - beside, y: bottom / 2) == 0, "\(beside) pt left of the island")
         }
+    }
+
+    /// A cached panel omits live backdrop filters. Stand in for them with black to catch glass above the button.
+    @Test func theGlassStaysBehindTheTurnOnButton() async throws {
+        let (_, _, keepAwake) = registerJambulsActivities()
+        let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
+        model.selectTab(keepAwake.id)
+        let panel = try await openPanel(on: model)
+        defer { panel.orderOut(nil) }
+        let root = try #require(panel.contentView?.layer)
+        let context = try #require(CGContext(data: nil, width: Int(root.bounds.width), height: Int(root.bounds.height),
+                                             bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.translateBy(x: 0, y: root.bounds.height)
+        context.scaleBy(x: 1, y: -1)
+        // Inside the right cap of Turn On, clear of its label.
+        let x = islandLeft + IslandLayout.expandedSize.width - IslandLayout.expandedContentInset - 6
+        let y = root.bounds.height - contentMiddle
+        func hasFilter(_ layer: CALayer) -> Bool {
+            if layer.filters?.isEmpty == false { return true }
+            for child in layer.sublayers ?? [] where hasFilter(child) { return true }
+            return false
+        }
+        let patch = CALayer()
+        patch.frame = CGRect(x: x - 2, y: y - 2, width: 4, height: 4)
+        patch.backgroundColor = NSColor.black.cgColor
+        if let glass = root.sublayers?.last(where: { $0.frame.contains(CGPoint(x: x, y: y)) && hasFilter($0) }) {
+            root.insertSublayer(patch, above: glass)
+        }
+        defer { patch.removeFromSuperlayer() }
+        root.render(in: context)
+        let bitmap = NSBitmapImageRep(cgImage: try #require(context.makeImage()))
+        let fill = try #require(bitmap.colorAt(x: Int(x), y: Int(y))?.usingColorSpace(.sRGB))
+        #expect(fill.blueComponent > 0.6)
+        #expect(fill.greenComponent > fill.redComponent)
     }
 
     /// The width a view takes when offered `proposedWidth`, or all it wants when offered nothing.
@@ -301,17 +336,5 @@ final class OpenIslandTests {
         NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                            windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: clickCount,
                            pressure: 1)!
-    }
-}
-
-/// One side's tabs, in a view of their own for the highlight's namespace.
-private struct TabGroupHost: View {
-    let tabs: [any IslandActivity]
-    let selected: String
-    let buttonWidth: CGFloat
-    @Namespace private var highlight
-
-    var body: some View {
-        IslandTabGroup(tabs: tabs, selected: selected, buttonWidth: buttonWidth, highlight: highlight) { _ in }
     }
 }

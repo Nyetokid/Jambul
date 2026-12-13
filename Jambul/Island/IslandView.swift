@@ -81,6 +81,9 @@ struct IslandView: View {
                 }
             }
             .frame(width: layout.size.width, height: layout.size.height, alignment: .top)
+            .overlay(alignment: .bottom) {
+                if presentation == .expanded { IslandGlint().transition(.identity) }
+            }
             .clipShape(shape)
             .environment(\.islandIsVisible, model.isVisible)
             .environment(\.islandGlyphs, glyphs)

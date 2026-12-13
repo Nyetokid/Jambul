@@ -5,6 +5,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Changed
+- The island stays black, with glass buttons, a glass highlight on the selected tab and a brief glint along the bottom as it opens.
+- Home cards are easier to read when idle, and the tab highlight fades across the camera instead of sliding behind it.
+- A thin orange line along the bottom of the Timer tab shows how much of the countdown is left.
 - Si Jambul comes with every peek now, with a move for each kind of news and three that take turns when a session finishes; each kind brings it at most once in ten minutes.
 - Charging, on battery and fully charged peeks stay half a second longer, so the bird has time to come up.
 

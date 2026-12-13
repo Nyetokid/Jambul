@@ -112,7 +112,7 @@ Anything due while the Mac sleeps waits for `NSWorkspace.didWakeNotification` be
 - Full-screen detection is `SpaceInspector`, which reads SkyLight's Space type (4 is full screen) on each Space change. SkyLight is a private framework, so it is loaded at runtime, and if it ever goes away every Space reads as a regular desktop.
 
 ## Buttons inside the island
-- Buttons inside the island fire on the first click and don't reach the island's own tap. They're styled with `IslandButtonStyle`, whose fill is the hit area. Only a tab's main action is prominent, a solid fill in its activity's color; the others are flat gray.
+- Buttons inside the island fire on the first click and don't reach the island's own tap. The selected tab and each button draw their own glass behind the fill and label. A `GlassEffectContainer` around the whole island put its backdrop above the labels, which a cached render misses. Reduce Transparency and Increase Contrast switch to solid fills, and either setting or Reduce Motion skips the glint along the opening island's lower edge.
 - They never use `.disabled`: a disabled button passes the click through to the island's toggle.
 - Tabs use `IslandTabButtonStyle`, whose capsule is the hit area, though only the chosen tab draws it.
 - Home's cards are buttons whose whole card is the hit area. The battery's card has no tab to open, so it isn't a button, and a click on it toggles the island like a click on any other part of it.

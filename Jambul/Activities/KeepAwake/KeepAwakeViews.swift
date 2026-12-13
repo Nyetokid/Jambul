@@ -76,7 +76,7 @@ extension KeepAwakeActivity {
                 .foregroundStyle(tint)
             } else {
                 Text("Off")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HomeCardStyle.offColor)
             }
         }
     }

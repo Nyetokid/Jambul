@@ -42,7 +42,7 @@ extension TimerActivity {
         } value: {
             if state == .idle {
                 Text("Off")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HomeCardStyle.offColor)
             } else {
                 TimerTicks(timer: self) { remaining in
                     Text(Self.format(remaining))
@@ -123,33 +123,59 @@ private struct TimerTab: View {
 
     var body: some View {
         let isIdle = timer.state == .idle
-        HStack(spacing: 16) {
-            TimerTicks(timer: timer) { remaining in
+        TimerTicks(timer: timer) { remaining in
+            HStack(spacing: 16) {
                 TimerDial(fraction: isIdle ? TimerActivity.dialFraction(preview.map { $0 / .seconds(1) } ?? 0)
                                            : TimerActivity.dialFraction(remaining),
                           glyph: timer.compactGlyph)
+                    // Wind on a change of length, never on a tick.
+                    .animation(Motion.dialWind, value: preview)
+                    .animation(Motion.dialWind, value: timer.shown.total)
+                    .animation(Motion.dialWind, value: isIdle)
+                    .opacity(!isIdle && timer.shown.isPaused ? TimerActivity.pausedOpacity : 1)
+                ZStack(alignment: .leading) {
+                    if isIdle {
+                        TimerStarts(timer: timer, preview: $preview)
+                            .transition(Motion.contentTransition)
+                    } else {
+                        TimerCountdown(timer: timer, remaining: remaining)
+                            .transition(Motion.contentTransition)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(Motion.tabStateChange, value: isIdle)
             }
-            // Second by second the slice moves without animation; these are the moves it winds through.
-            .animation(Motion.dialWind, value: preview)
-            .animation(Motion.dialWind, value: timer.shown.total)
-            .animation(Motion.dialWind, value: isIdle)
-            .opacity(!isIdle && timer.shown.isPaused ? TimerActivity.pausedOpacity : 1)
-            ZStack(alignment: .leading) {
-                if isIdle {
-                    TimerStarts(timer: timer, preview: $preview)
-                        .transition(Motion.contentTransition)
-                } else {
-                    TimerCountdown(timer: timer)
-                        .transition(Motion.contentTransition)
+            .frame(maxHeight: .infinity)
+            .overlay(alignment: .bottom) {
+                if !isIdle, timer.shown.total > 0 {
+                    // The dial measures an hour. The edge measures this countdown, added minutes included.
+                    TimerEdge(fraction: min(remaining / timer.shown.total, 1))
+                        .opacity(timer.shown.isPaused ? TimerActivity.pausedOpacity : 1)
+                        .offset(y: IslandLayout.expandedContentBottomInset - 2)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(Motion.tabStateChange, value: isIdle)
         }
         .foregroundStyle(.white)
         // A quick start the pointer crossed as the countdown took the buttons' place would otherwise wind the dial to
         // it once the countdown stops.
         .onChange(of: isIdle) { preview = nil }
+    }
+}
+
+/// A thin line that empties with the countdown, on the same tick as the digits.
+private struct TimerEdge: View {
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            Capsule().fill(.orange.opacity(0.8))
+                .frame(width: proxy.size.width * fraction)
+        }
+        .frame(height: 1.5)
+        .background(.orange.opacity(0.16), in: .capsule)
+        .padding(.horizontal, 12)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -215,8 +241,7 @@ private struct TimerChipLabel: View {
     }
 }
 
-/// A quick start: a flat orange circle that brightens under the pointer and sinks while pressed, like the island's
-/// other buttons, with the whole circle as its hit area. The last length started has a ring.
+/// A quick start, with a ring around the last length started.
 private struct TimerChipStyle: ButtonStyle {
     static let size: CGFloat = 34
     static let spacing: CGFloat = 6
@@ -224,49 +249,33 @@ private struct TimerChipStyle: ButtonStyle {
     let isLast: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        TimerChip(configuration: configuration, isLast: isLast)
-    }
-}
-
-private struct TimerChip: View {
-    let configuration: ButtonStyleConfiguration
-    let isLast: Bool
-    @State private var isHovered = false
-
-    var body: some View {
         configuration.label
             .foregroundStyle(.orange)
-            .frame(width: TimerChipStyle.size, height: TimerChipStyle.size)
-            .background(.orange.opacity(configuration.isPressed ? 0.34 : isHovered ? 0.28 : 0.16), in: .circle)
+            .frame(width: Self.size, height: Self.size)
             .overlay {
                 if isLast { Circle().strokeBorder(.orange.opacity(0.8), lineWidth: 1.6) }
             }
-            .contentShape(.circle)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .onHover { isHovered = $0 }
-            .animation(Motion.buttonPress, value: configuration.isPressed)
-            .animation(Motion.tabHover, value: isHovered)
+            .modifier(IslandGlassButton(isPressed: configuration.isPressed))
     }
 }
 
 /// The countdown: the time left and when it ends, then +1, pause or resume, and cancel.
 private struct TimerCountdown: View {
     let timer: TimerActivity
+    let remaining: TimeInterval
 
     var body: some View {
         HStack(spacing: 12) {
-            TimerTicks(timer: timer) { remaining in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(TimerActivity.format(remaining))
-                        .font(TimerActivity.showsHours(remaining) ? IslandLayout.tabLongCountdownFont
-                              : IslandLayout.tabCountdownFont)
-                        .monospacedDigit()
-                        .fixedSize()
-                    Text(TimerActivity.endLine(for: timer.shown))
-                        .font(IslandLayout.tabDetailFont)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TimerActivity.format(remaining))
+                    .font(TimerActivity.showsHours(remaining) ? IslandLayout.tabLongCountdownFont
+                          : IslandLayout.tabCountdownFont)
+                    .monospacedDigit()
+                    .fixedSize()
+                Text(TimerActivity.endLine(for: timer.shown))
+                    .font(IslandLayout.tabDetailFont)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             .opacity(timer.shown.isPaused ? TimerActivity.pausedOpacity : 1)
             Spacer(minLength: 0)
