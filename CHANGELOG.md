@@ -5,6 +5,7 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Choose an Indonesian city or regency in Settings → Prayer for local prayer times, countdowns and optional fasting reminders.
 - Follow terminal commands with `jambul run`, see progress and results in the island, and keep the display on until monitored commands finish.
 - Commands finishing together share a summary, and failures stay in Live Activities until dismissed.
 - The CLI warns when a command is outside the 32-command limit and supports `--version` and `--help`.

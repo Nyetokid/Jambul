@@ -295,6 +295,36 @@ final class OpenIslandTests {
         timer.stop()
     }
 
+    @Test(arguments: [179, 220] as [CGFloat])
+    func prayerTabTakesTheFirstClickWithSevenOrEightTabs(width: CGFloat) async throws {
+        let (_, _, awake) = registerJambulsActivities()
+        let metrics = NotchMetrics(size: CGSize(width: width, height: 32), compactHeight: 33)
+        let model = IslandModel(notch: metrics, activities: activities, presentation: .expanded)
+        let preferences = Preferences(defaults: defaults)
+        let store = PrayerStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString)) { _ in
+            throw URLError(.notConnectedToInternet)
+        }
+        let prayer = model.installPrayer(preferences: preferences, store: store)
+        preferences.prayer.region = PrayerRegion(province: "Jawa Barat", city: "Kota Bogor")
+        preferences.prayer.enabled = true
+        defer { preferences.prayer.enabled = false }
+        for count in [7, 8] {
+            if count == 8 { activities.register(CommandActivity(activities: activities, keepAwake: awake)) }
+            model.isFullScreen = count == 8
+            model.selectTab("home")
+            #expect(model.tabs.count == count)
+            let panel = try await openPanel(on: model)
+            defer { panel.orderOut(nil) }
+            let button = IslandLayout.tabButtonWidth(count: 4, notch: metrics)
+            let right = islandLeft + IslandLayout.expandedSize.width - IslandLayout.expandedContentInset
+            let x = right - button / 2 - CGFloat(count - 7) * (button + IslandLayout.tabButtonSpacing)
+            let y = IslandLayout.canvasSize(metrics).height - metrics.size.height / 2
+            click(panel, at: CGPoint(x: x, y: y), count: 1)
+            try await waitUntil { model.selectedTab == prayer.id }
+            #expect(model.presentation == .expanded)
+        }
+    }
+
     /// The panel the island lives in, ordered in far off every screen, turning down presses as Jambul's does.
     private func openPanel(on model: IslandModel) async throws -> IslandPanel {
         let panel = IslandPanel(contentRect: CGRect(origin: CGPoint(x: -20_000, y: -20_000),

@@ -8,14 +8,17 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let preferences: Preferences
     private let usage: UsageActivity?
     private let agent: AgentActivity?
+    private let prayer: PrayerActivity?
     private let loginItem = LoginItem()
     private lazy var tabs = makeTabs()
     private lazy var window = makeWindow()
 
-    init(preferences: Preferences, usage: UsageActivity? = nil, agent: AgentActivity? = nil) {
+    init(preferences: Preferences, usage: UsageActivity? = nil, agent: AgentActivity? = nil,
+         prayer: PrayerActivity? = nil) {
         self.preferences = preferences
         self.usage = usage
         self.agent = agent
+        self.prayer = prayer
     }
 
     /// Shows the window on `pane`, or on the pane it showed last.
@@ -38,6 +41,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             let controller = switch pane {
             case .general: Self.pane(GeneralSettingsView(preferences: preferences, loginItem: loginItem))
             case .aiTools: Self.pane(AIToolsSettingsView(preferences: preferences, usage: usage, agent: agent))
+            case .prayer: Self.pane(PrayerSettingsView(preferences: preferences, activity: prayer))
             }
             controller.title = pane.title
             let item = NSTabViewItem(viewController: controller)

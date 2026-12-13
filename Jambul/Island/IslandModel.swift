@@ -246,13 +246,13 @@ final class IslandModel {
         guard let next = tabs.firstIndex(where: { $0.id == id }) else { return }
         guard presentation == .expanded, id != selectedTab else { return }
         let current = tabs.firstIndex { $0.id == selectedTab } ?? next
-        Logger.island.notice("tab → \(id, privacy: .public)")
+        if id != PrayerActivity.source { Logger.island.notice("tab → \(id, privacy: .public)") }
         if replacingWhatWasClicked { pressesAimAtOldContent = true }
         withAnimation(Motion.tabChange) {
             tabArrivesFrom = next > current ? .trailing : .leading
             selectedTab = id
         }
-        clearVisibleSessionRequests()
+        clearVisibleTabNews()
     }
 
     func pointer(_ region: PointerRegion, isInside: Bool) {
@@ -309,12 +309,13 @@ final class IslandModel {
     func reset() {
         pointerRegions.removeAll()
         cancelPendingTransitions()
-        keepWaitingOnlyForWhatMustBeSeen()
+        keepUnseenNews()
         present(resting)
         if canBeSeen(), let next = nextWaitingPeek() { presentPeek(next) }
     }
 
     func show(_ peek: Peek) {
+        if let expires = peek.expiresAt, expires <= .now { return }
         // Newer news from the same activity, on the same topic, replaces any still waiting.
         waiting.removeAll { $0.peek.isSameNews(as: peek) }
         // With nobody to see it, a peek the owner must see waits for them, and any other would be missed anyway.
@@ -325,10 +326,12 @@ final class IslandModel {
         guard !isHidden || peek.mustBeSeen else { return }
         if presentation == .expanded, peek.priority == .request, sessionRequestIsVisible(peek) { return }
         if presentation == .peek, let showing = self.peek, !showing.isSameNews(as: peek),
-           showing.mustBeSeen || showing.mascotIntro != nil && showing.mascot == peek.mascot {
+           showing.mustBeSeen || showing.mascotIntro != nil && showing.mascot == peek.mascot
+            || (!peek.mustBeSeen && (peek.expiresAt != nil || showing.expiresAt != nil)) {
             // Never cut short a peek the owner must see: this one follows it. Nor a bird for news of the same kind, like
             // a second session finishing as the first one's peek shows: within its ten minutes the newer one would come
-            // without the bird, taking it away mid-peek.
+            // without the bird, taking it away mid-peek. A reminder and other news arriving together on unlock
+            // also take turns, rather than reporting both as seen in a single frame.
             line(up: peek, until: peek.mustBeSeen ? nil : max(peekEnds ?? .now, .now) + peek.duration)
             return
         }
@@ -368,8 +371,11 @@ final class IslandModel {
         return agent.visibleSessions(in: agent.shownSessions).contains { $0.id == topic }
     }
 
-    private func clearVisibleSessionRequests() {
-        waiting.removeAll { $0.peek.priority == .request && sessionRequestIsVisible($0.peek) }
+    private func clearVisibleTabNews() {
+        waiting.removeAll { entry in
+            if entry.peek.source == PrayerActivity.source { return selectedTab == entry.peek.source }
+            return entry.peek.priority == .request && sessionRequestIsVisible(entry.peek)
+        }
     }
 
     /// Shows the next waiting peek if someone can see the island now and it is at rest. Called whenever that may have
@@ -386,7 +392,7 @@ final class IslandModel {
     func islandWentOutOfSight() {
         isOutOfSight = true
         updateVisibility()
-        keepWaitingOnlyForWhatMustBeSeen()
+        keepUnseenNews()
         guard presentation == .peek, peek?.mustBeSeen == true else { return }
         cancelPendingTransitions()
         present(resting)
@@ -436,10 +442,10 @@ final class IslandModel {
         watchesPointer?(watch)
     }
 
-    /// Drops the waiting peeks only whoever was looking would want, and puts a showing peek the owner must see back at
-    /// the front. Those that wait wait as long as it takes, since nobody has seen them yet.
-    private func keepWaitingOnlyForWhatMustBeSeen() {
-        waiting = waiting.filter(\.peek.mustBeSeen).map { WaitingPeek(peek: $0.peek, until: nil) }
+    /// Must-see news waits indefinitely. An unseen reminder keeps its own absolute expiry, even across a lock.
+    private func keepUnseenNews() {
+        waiting = waiting.filter { $0.peek.mustBeSeen || $0.peek.expiresAt != nil }
+            .map { WaitingPeek(peek: $0.peek, until: nil) }
         if presentation == .peek, let peek, peek.mustBeSeen {
             let sent = peekAsSent?.id == peek.id ? peekAsSent ?? peek : peek
             waiting.insert(WaitingPeek(peek: sent, until: nil), at: 0)
@@ -449,7 +455,7 @@ final class IslandModel {
     /// Puts `peek` in line, behind the others the owner must see if it is one, otherwise at the back. With no deadline
     /// it waits as long as it takes.
     private func line(up peek: Peek, until: ContinuousClock.Instant?, seenOnItsTab: Bool = false) {
-        let entry = WaitingPeek(peek: peek, until: until, seenOnItsTab: seenOnItsTab)
+        let entry = WaitingPeek(peek: peek, until: peek.expiresAt == nil ? until : nil, seenOnItsTab: seenOnItsTab)
         if peek.mustBeSeen, let firstOther = waiting.firstIndex(where: {
             !$0.peek.mustBeSeen || $0.peek.priority.rawValue < peek.priority.rawValue
         }) {
@@ -474,8 +480,13 @@ final class IslandModel {
     /// The first waiting peek still worth showing, dropping any whose time has passed.
     private func nextWaitingPeek() -> Peek? {
         let now = ContinuousClock.now
-        waiting.removeAll { $0.until.map { $0 <= now } ?? false }
-        return waiting.isEmpty ? nil : waiting.removeFirst().peek
+        let wallClock = Date.now
+        waiting.removeAll { entry in
+            if let expires = entry.peek.expiresAt, expires <= wallClock { return true }
+            return entry.until.map { $0 <= now } ?? false
+        }
+        guard let first = waiting.first, first.peek.expiresAt == nil || peeksCanShow else { return nil }
+        return waiting.removeFirst().peek
     }
 
     /// Shows `peek` from whatever the island shows now, and closes it after its duration.
@@ -539,7 +550,9 @@ final class IslandModel {
         shown.mascotIntro = intro
         // Counted from the latest time the owner saw it, the same peek back after a lock too.
         mascotVisits[mascot] = (now, peek.id, intro)
-        Logger.island.notice("Si Jambul, \(mascot.rawValue, privacy: .public) (\(intro.rawValue, privacy: .public))")
+        if mascot != .prayer {
+            Logger.island.notice("Si Jambul, \(mascot.rawValue, privacy: .public) (\(intro.rawValue, privacy: .public))")
+        }
         return shown
     }
 
@@ -631,7 +644,7 @@ final class IslandModel {
     /// settle it anyway.
     private func settle() {
         let isClosing = presentation != .peek
-        if presentation == .expanded { clearVisibleSessionRequests() }
+        if presentation == .expanded { clearVisibleTabNews() }
         if canBeSeen(), let next = nextWaitingPeek() {
             if isClosing { giveWaitingPeeksTheirTurn(after: next) }
             presentPeek(next)
@@ -721,8 +734,10 @@ final class IslandModel {
             presentation = next
         }
         if opening {
-            if let selectedTab { Logger.island.notice("opened on the \(selectedTab, privacy: .public) tab") }
-            clearVisibleSessionRequests()
+            if let selectedTab, selectedTab != PrayerActivity.source {
+                Logger.island.notice("opened on the \(selectedTab, privacy: .public) tab")
+            }
+            clearVisibleTabNews()
             // Open, the island shows one tab. News the owner must see about anything else hasn't been seen, so it waits
             // as long as it takes, even if it lined up while the hover was about to open the island, when all that was
             // live still showed beside the notch. News the owner saw on its own tab before stays seen.
@@ -744,6 +759,48 @@ final class IslandModel {
         return SessionGlyphFlight(glyph: glyph, slotID: CompactContent.leadingID(of: compact),
                                   view: AnyView(agent.compactLeading), leadingWidth: leadingWidth,
                                   trailingWidth: trailingWidth)
+    }
+}
+
+extension IslandModel {
+    /// Register once. Changing cities never changes the tab order or starts a second scheduler.
+    func installPrayer(preferences: Preferences, store: PrayerStore = PrayerStore(),
+                       now: @escaping () -> Date = Date.init,
+                       playSound: @escaping () -> Void = { Feedback.play("Glass") }) -> PrayerActivity {
+        if let existing = center.activities.first(where: { $0 is PrayerActivity }) as? PrayerActivity { return existing }
+        let prayer = PrayerActivity(store: store, now: now, canShow: { [weak self] in
+            self?.peeksCanShow == true
+        }, announce: { [weak self] reminder in
+            guard let self, presentation != .expanded || selectedTab != PrayerActivity.source else { return false }
+            let news = reminder.peek
+            center.peek(news)
+            return presentation == .peek && peek?.id == news.id
+        }, withdraw: { [weak self] in
+            guard let self else { return }
+            withdrawPeeks(from: PrayerActivity.source)
+            if presentation == .peek, peek?.source == PrayerActivity.source {
+                cancelExpand()
+                settle()
+            }
+        }, playSound: playSound)
+        center.register(prayer)
+        let previous = center.onPeeksCanShowAgain
+        center.onPeeksCanShowAgain = { [weak self, weak prayer] in
+            previous?()
+            prayer?.peeksCanShowAgain()
+            // Leaving a hidden full-screen space doesn't deliver an unlock notification.
+            if let self, isResting, peeksCanShow, let next = nextWaitingPeek() { presentPeek(next) }
+        }
+        preferences.onPrayerChange = { [weak self, weak prayer] settings in
+            guard let self, let prayer else { return }
+            let hadTab = prayer.hasTab
+            prayer.configure(settings)
+            guard hadTab != prayer.hasTab else { return }
+            if presentation == .expanded { pressesAimAtOldContent = true }
+            if selectedTab == prayer.id, !prayer.hasTab { selectedTab = tabs.first?.id }
+        }
+        prayer.configure(preferences.prayer.settings)
+        return prayer
     }
 }
 

@@ -3,12 +3,13 @@ import SwiftUI
 
 /// The Settings window's panes, one tab each in its toolbar.
 enum SettingsPane: Int, CaseIterable {
-    case general, aiTools
+    case general, aiTools, prayer
 
     var title: String {
         switch self {
         case .general: String(localized: "General")
         case .aiTools: String(localized: "AI Tools")
+        case .prayer: String(localized: "Prayer")
         }
     }
 
@@ -16,11 +17,12 @@ enum SettingsPane: Int, CaseIterable {
         switch self {
         case .general: "gearshape"
         case .aiTools: "sparkles"
+        case .prayer: PrayerActivity.symbol
         }
     }
 }
 
-/// Both panes are as wide, so changing tabs only changes how tall the window is.
+/// All panes have the same width.
 enum SettingsLayout {
     static let width: CGFloat = 460
 }

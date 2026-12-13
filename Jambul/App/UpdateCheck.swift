@@ -9,8 +9,7 @@ import os
 /// Nothing identifies the Mac: no ID is made or kept, and the site keeps only daily counts by country.
 ///
 /// It checks as Jambul opens, as the Mac wakes and as the date changes, at most once per UTC day, with no timer.
-/// `defaults write com.debikurnia.Jambul checksForUpdates -bool false` turns it off, and Jambul then makes no network
-/// connection of its own.
+/// `defaults write com.debikurnia.Jambul checksForUpdates -bool false` turns off the version check.
 @MainActor
 final class UpdateCheck {
     /// Fetches a URL and returns the body and the HTTP status. Tests replace it, so they never reach the network.

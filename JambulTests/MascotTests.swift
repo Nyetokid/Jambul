@@ -451,7 +451,7 @@ struct MascotTests {
             .fullyCharged: BatteryActivity.peekDuration, .batteryLow: BatteryActivity.lowPeekDuration,
             .runningHot: SystemActivity.peekDuration, .tooHot: BatteryActivity.lowPeekDuration,
             .workingHard: SystemActivity.peekDuration, .outOfMemory: BatteryActivity.lowPeekDuration,
-            .keepAwakeOff: KeepAwakeActivity.offPeekDuration,
+            .keepAwakeOff: KeepAwakeActivity.offPeekDuration, .prayer: PrayerActivity.peekDuration,
         ]
         for mascot in Mascot.allCases {
             #expect(mascot.samplePeek.duration == real[mascot], "\(mascot)")

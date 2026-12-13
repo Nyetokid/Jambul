@@ -23,7 +23,7 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 - **Live Activities:** terminal commands beside the notch, with elapsed time, optional progress from scripts and Keep Awake until the last command finishes.
 - **Several activities at once:** the most important keeps the right of the compact island, and the others take turns on its left.
 - **Tabs:** the open island shows one feature per tab, split between the two sides of the camera, with one color per feature. In full screen the day and time show below the camera.
-- **Home:** the first tab, with a card for each feature but System, where the island opens as Jambul starts. After that it opens on the tab you looked at last.
+- **Home:** the first tab, with cards for usage, sessions, Keep Awake, the timer and the battery, where the island opens as Jambul starts. After that it opens on the tab you looked at last.
 - **System:** a tab with the Mac's temperature, memory, CPU load and free disk space, read only while it's open, and peeks when the Mac runs hot, works hard for ten minutes, or runs out of memory, naming the app using the most. Heat and memory come from macOS's own thermal state and memory pressure.
 - **Usage limits:** Claude and Codex limits in a tab, with peeks at 80% and 95%, when a limit runs out and when it's back. Jambul gets the numbers from Claude Code's status line and the Codex CLI. Automatic Antigravity usage checks are paused.
 - **Coding sessions.** Claude Code, Codex CLI and Antigravity CLI share a Sessions tab and an indicator beside the notch. Peeks show confirmed requests and turn results, and Keep Awake can stay on until the monitored sessions finish.
@@ -32,10 +32,9 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 - **Its own look:** an icon of a crested bird whose eye is the island, in the menu bar and in Finder, and symbols of Jambul's own for the AI tools instead of their logos: C for Claude, `>_` for Codex and A for Antigravity.
 - **Version check:** once a day Jambul asks jambul.web.id whether a newer version is out, and shows it in a peek and in its menu. The site counts the checks by country to know how many Macs use Jambul, without addresses or identifiers; one command turns the check off.
 - **Open source:** a public repository with documentation and contribution guides. Every pull request is built, unit-tested and scanned for secrets and personal data. A workflow builds each release and publishes it on GitHub, starting with 0.1.0, and jambul.web.id offers it a few minutes later.
+- **Prayer times and imsakiyah:** optional countdowns and reminders for an Indonesian city or regency, with monthly schedules from [EQuran.id](https://equran.id/apidev/shalat) saved for offline use.
 
 ## Next
-The next feature comes from this list:
-- **Prayer times and imsakiyah:** reuses the timer, with the city chosen by hand, so no permissions or private APIs are needed.
 - Calendar, AirPods and Bluetooth devices, and a file shelf with AirDrop.
 
 ## Later

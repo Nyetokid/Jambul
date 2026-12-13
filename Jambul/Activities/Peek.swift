@@ -11,6 +11,8 @@ struct Peek: Identifiable, Equatable {
     /// A second line under the title, like the first line of an agent's reply. The peek grows a line taller for it.
     var subtitle: String?
     var duration: Duration = .seconds(2.5)
+    /// An absolute limit even when waiting behind news that must be seen.
+    var expiresAt: Date?
     /// For news the owner must not miss, like a timer ending or a low battery. It waits while nobody can see the island,
     /// comes out even while the island is hidden for a full-screen app, and no other activity's peek cuts it short.
     /// Other peeks are only for whoever happens to be looking.
