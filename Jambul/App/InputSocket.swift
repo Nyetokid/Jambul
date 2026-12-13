@@ -18,7 +18,9 @@ final class InputSocket: @unchecked Sendable {
     /// Whether an input larger than `maxInput` still arrives, cut to its first `maxInput` bytes, rather than not at all.
     private let keepsStartOfLargeInput: Bool
     private let lineLimit: Int?
-    private let receive: @MainActor @Sendable (UUID, Data?) -> Void
+    /// A single byte back to a command wrapper. Hooks and progress reporters don't need replies.
+    enum Reply: UInt8 { case accepted = 1, full, rejected }
+    private let receive: @MainActor @Sendable (UUID, Data?) -> Reply?
     /// Everything below is touched only on `queue`.
     private let queue: DispatchQueue
     private var listener: DispatchSourceRead?
@@ -36,12 +38,13 @@ final class InputSocket: @unchecked Sendable {
                      onInput: @escaping @MainActor @Sendable (Data) -> Void) {
         self.init(path: path, name: name, lineLimit: nil, keepsStartOfLargeInput: keepsStartOfLargeInput) { _, data in
             if let data, !data.isEmpty { onInput(data) }
+            return nil
         }
     }
 
     /// In line mode a nil payload ends the connection, including on an oversized record or a read error.
     init(path: String, name: String, lineLimit: Int?, keepsStartOfLargeInput: Bool = false,
-         receive: @escaping @MainActor @Sendable (UUID, Data?) -> Void) {
+         receive: @escaping @MainActor @Sendable (UUID, Data?) -> Reply?) {
         self.path = path
         self.name = name
         self.lineLimit = lineLimit
@@ -141,7 +144,7 @@ final class InputSocket: @unchecked Sendable {
                             return finish(client, delivering: nil)
                         }
                         entry.lines += 1
-                        deliver(entry.id, Data(line))
+                        deliver(entry.id, Data(line), client: client)
                         entry.data.removeSubrange(...end)
                     }
                     guard entry.data.count <= lineLimit else { return finish(client, delivering: nil) }
@@ -173,8 +176,17 @@ final class InputSocket: @unchecked Sendable {
         }
     }
 
-    private func deliver(_ id: UUID, _ data: Data?) {
+    private func deliver(_ id: UUID, _ data: Data?, client: Int32? = nil) {
         // A short command can start and finish in one read. Keep both events and EOF in wire order.
-        DispatchQueue.main.async { [receive] in receive(id, data) }
+        DispatchQueue.main.async { [weak self, receive] in
+            guard let reply = receive(id, data), let client else { return }
+            self?.queue.async { [weak self] in
+                // The wrapper may have exited and its descriptor been reused before the main queue replied.
+                guard let self, self.clients[client]?.id == id else { return }
+                var byte = reply.rawValue
+                _ = Darwin.write(client, &byte, 1)
+                if reply != .accepted { self.finish(client, delivering: nil) }
+            }
+        }
     }
 }

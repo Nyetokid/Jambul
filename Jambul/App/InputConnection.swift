@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// The sending end of InputSocket. A hook or command must never wait for the app to read.
+/// The sending end of InputSocket. Sending never waits for the app to read.
 final class InputConnection {
     private let descriptor: Int32
 
@@ -30,6 +30,14 @@ final class InputConnection {
     }
 
     deinit { close(descriptor) }
+
+    /// Only the wrapper reads this, after the child has started. Never hold up a short command indefinitely.
+    func admission(timeoutMilliseconds: Int32 = 75) -> InputSocket.Reply? {
+        var item = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+        var byte: UInt8 = 0
+        guard poll(&item, 1, timeoutMilliseconds) > 0, Darwin.read(descriptor, &byte, 1) == 1 else { return nil }
+        return InputSocket.Reply(rawValue: byte)
+    }
 
     @discardableResult func send(_ data: Data) -> Bool {
         data.withUnsafeBytes { buffer in

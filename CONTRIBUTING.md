@@ -40,6 +40,7 @@ cd Jambul
 - Changes to the island's state machine (`IslandModel`) need unit tests, since pointer paths are hard to exercise by hand.
 - A bug fix comes with a test that fails without the fix. Check it: undo the fix, run the test, and see it fail.
 - Run `./scripts/test.sh` before opening a pull request. CI runs it again.
+- After changing the relaunch script, start the Debug app with `make run`, then run `build/DerivedData/Build/Products/Debug/Jambul.app/Contents/MacOS/Jambul run -- make run`. The app should relaunch and the command should exit successfully. Never stop all processes named Jambul: that also stops commands in progress.
 
 ## Keeping secrets out
 Jambul's repository is public, and so is everything in its history. To keep secrets and personal data out of it, `./scripts/setup.sh` installs git hooks into `.git/hooks` that run [`scripts/scan.sh`](scripts/scan.sh). It reads every file straight from git and scans it whole:

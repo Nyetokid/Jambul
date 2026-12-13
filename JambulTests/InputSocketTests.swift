@@ -77,7 +77,10 @@ struct InputSocketTests {
     @Test func liveCommandsKeepLineOrderAndDisconnectOnEOF() async throws {
         let path = folder.appending(path: "l.sock").path
         var received: [(UUID, Data?)] = []
-        let socket = InputSocket(path: path, name: "test", lineLimit: 6) { received.append(($0, $1)) }
+        let socket = InputSocket(path: path, name: "test", lineLimit: 6) {
+            received.append(($0, $1))
+            return nil
+        }
         try socket.start()
         defer {
             socket.stop()

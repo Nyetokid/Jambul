@@ -61,6 +61,27 @@ private struct CommandTab: View {
     let activity: CommandActivity
 
     var body: some View {
+        VStack(spacing: 8) {
+            command
+            if let problem = activity.problems.first {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                    Text(verbatim: problem.name).truncationMode(.middle).help(problem.name)
+                    Text(problem.reason).foregroundStyle(.orange).fixedSize()
+                    Spacer(minLength: 0)
+                    if activity.problems.count > 1 {
+                        Text("+\(activity.problems.count - 1)").foregroundStyle(.secondary).fixedSize()
+                    }
+                    Button("Dismiss") { activity.dismissProblem() }
+                        .buttonStyle(.island())
+                }
+                .font(IslandLayout.tabDetailFont)
+            }
+        }
+        .lineLimit(1)
+    }
+
+    private var command: some View {
         HStack(spacing: 14) {
             if let run = activity.current {
                 Image(systemName: activity.tabSymbol)
@@ -92,13 +113,14 @@ private struct CommandTab: View {
                 Image(systemName: result.symbol).foregroundStyle(result.tint).font(.title)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(result.title).font(IslandLayout.tabTitleFont)
-                    Text(result.subtitle ?? "").font(IslandLayout.tabDetailFont).foregroundStyle(.secondary)
+                    if let subtitle = activity.resultSubtitle {
+                        Text(subtitle).font(IslandLayout.tabDetailFont).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
-                Text(result.detail ?? "").monospacedDigit().foregroundStyle(.secondary)
+                if let detail = result.detail { Text(detail).monospacedDigit().foregroundStyle(.secondary) }
             }
         }
-        .lineLimit(1)
     }
 
     private var controls: some View {
@@ -117,7 +139,7 @@ private struct CommandTab: View {
                     if activity.isLive { awake.startUntilCommandsFinish() }
                 }
                 .buttonStyle(.islandProminent(tint: awake.tint))
-                .help("Keep the display on until all live commands finish")
+                .help("Keep the display on until all monitored commands finish")
             }
         }
         .fixedSize()

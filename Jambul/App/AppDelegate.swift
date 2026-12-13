@@ -95,8 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         power.start()
         startSystem()
         #if DEBUG
-        // For measuring a running countdown without clicking. Quit Jambul first, or `open` only brings the running one
-        // forward: pkill -x Jambul; open --env JAMBUL_START_TIMER=<seconds> Jambul.app
+        // Quit the menu bar app first, then open --env JAMBUL_START_TIMER=<seconds> Jambul.app.
         if let value = ProcessInfo.processInfo.environment["JAMBUL_START_TIMER"] {
             if let seconds = Int(value), seconds > 0 {
                 timer.start(.seconds(seconds))
@@ -105,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         // For measuring what Si Jambul costs, and seeing every moment on the notch, without the menu, which costs memory
-        // of its own: pkill -x Jambul; open --env JAMBUL_MASCOT_TOUR=1 Jambul.app
+        // of its own: quit the menu bar app, then open --env JAMBUL_MASCOT_TOUR=1 Jambul.app.
         if ProcessInfo.processInfo.environment["JAMBUL_MASCOT_TOUR"] != nil {
             playMascotTour()
         }
@@ -113,8 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        // Quitting turns Keep Awake off for good. A build relaunches Jambul with pkill, which never comes here, so Keep
-        // Awake stays on through that.
+        // Quit forgets the hold. A build sends SIGTERM instead, so Keep Awake can resume.
         keepAwake?.forgetOnQuit()
     }
 

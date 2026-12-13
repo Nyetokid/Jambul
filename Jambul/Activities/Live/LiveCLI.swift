@@ -30,7 +30,13 @@ enum LiveCLI {
     private static let help = """
         Usage: jambul run [--title NAME] -- COMMAND [ARG ...]
                jambul progress PERCENT   (inside a running command, 0–100)
+               jambul --help | --version
         """
+
+    /// Launch Services, AppKit and the test host may pass single-dash arguments to the menu bar app.
+    static func isLaunchArgument(_ argument: String) -> Bool {
+        ["-psn_", "-NS", "-Apple", "-XCTest", "-IDE"].contains { argument.hasPrefix($0) }
+    }
 
     struct Command: Equatable {
         let title: String
@@ -51,11 +57,17 @@ enum LiveCLI {
     /// the child. No shell, output capture or redirection: the command gets the original argument vector and tty.
     static func main(socketPath: String = LiveCLI.socketPath) -> Int32 {
         let args = Array(CommandLine.arguments.dropFirst(2))
-        if args == ["--help"] || CommandLine.arguments[1] == "--help" {
+        let verb = CommandLine.arguments[1]
+        if verb == "--version", args.isEmpty {
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+            print("Jambul \(version ?? "development")")
+            return 0
+        }
+        if ["--help", "-h"].contains(verb) || (["run", "progress"].contains(verb) && args == ["--help"]) {
             print(help)
             return 0
         }
-        if CommandLine.arguments[1] == "progress" {
+        if verb == "progress" {
             guard args.count == 1, let percent = Int(args[0]), (0...100).contains(percent),
                   let raw = ProcessInfo.processInfo.environment[runID], let id = UUID(uuidString: raw),
                   let line = LiveEvent.progress(id: id, percent: percent).line else {
@@ -65,20 +77,29 @@ enum LiveCLI {
             InputConnection(path: socketPath)?.send(line)
             return 0
         }
-        guard let command = Command(args) else { return error(help, code: 64) }
+        guard verb == "run", let command = Command(args) else { return error(help, code: 64) }
         let id = UUID()
         let connection = InputConnection(path: socketPath)
-        if let line = LiveEvent.start(id: id, title: command.title).line, connection?.send(line) != true {
-            FileHandle.standardError.write(Data("jambul: running without the island; open Jambul to show commands.\n".utf8))
-        }
+        let sent = LiveEvent.start(id: id, title: command.title).line.flatMap { connection?.send($0) } == true
         setenv(runID, id.uuidString, 1)
         if let path = Bundle.main.executableURL?.path { setenv("JAMBUL_CLI", path, 1) }
-        let status = run(CommandLine.unsafeArgv.advanced(by: command.index + 2))
+        let status = run(CommandLine.unsafeArgv.advanced(by: command.index + 2)) {
+            guard sent, let connection else {
+                warn("running without the island or Keep Awake; open Jambul to show commands.")
+                return
+            }
+            switch connection.admission() {
+            case .accepted: break
+            case .full: warn("\(CommandActivity.limit) commands already running; this command is not monitored or covered by Keep Awake.")
+            case .rejected: warn("command not monitored or covered by Keep Awake.")
+            case nil: warn("monitoring unconfirmed; don't rely on Keep Awake for this command.")
+            }
+        }
         if let line = LiveEvent.finish(status: status).line { connection?.send(line) }
         return status
     }
 
-    private static func run(_ argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Int32 {
+    private static func run(_ argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>, started: () -> Void) -> Int32 {
         var pid: pid_t = 0
         let result = posix_spawnp(&pid, argv[0], nil, nil, argv, environ)
         guard result == 0 else {
@@ -97,6 +118,7 @@ enum LiveCLI {
             relay.resume()
             return relay
         }
+        started()
         // Stop forwarding while the child's PID is still reserved, before waitpid reaps it.
         var info = siginfo_t()
         while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) < 0 && errno == EINTR {}
@@ -111,8 +133,12 @@ enum LiveCLI {
         return signal == 0 ? (status >> 8) & 0xff : 128 + signal
     }
 
-    private static func error(_ message: String, code: Int32) -> Int32 {
+    private static func warn(_ message: String) {
         FileHandle.standardError.write(Data("jambul: \(message)\n".utf8))
+    }
+
+    private static func error(_ message: String, code: Int32) -> Int32 {
+        warn(message)
         return code
     }
 }

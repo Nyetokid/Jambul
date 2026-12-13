@@ -5,7 +5,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
-- Follow terminal commands with `jambul run`, see progress and results in the island, and keep the display on until they finish.
+- Follow terminal commands with `jambul run`, see progress and results in the island, and keep the display on until monitored commands finish.
+- Commands finishing together share a summary, and failures stay in Live Activities until dismissed.
+- The CLI warns when a command is outside the 32-command limit and supports `--version` and `--help`.
 
 ### Changed
 - The island stays black, with glass buttons, a glass highlight on the selected tab and a brief glint along the bottom as it opens.
