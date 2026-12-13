@@ -75,6 +75,37 @@ final class TabAndCardStateTests {
         #expect(height(whenUsed: 1) == height(whenUsed: 0.99))
     }
 
+    @Test func longerWindowLabelsStayOnOneLine() {
+        let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+        func height(_ label: String) -> CGFloat {
+            let activity = UsageActivity(activities: activities)
+            activity.enabled = [.claude, .codex]
+            activity.record(UsageReading(provider: .codex, windows: [
+                UsageWindow(id: "primary", label: "5h", used: 0.2),
+                UsageWindow(id: "secondary", label: label, used: 1)], measuredAt: .now))
+            return NSHostingView(rootView: activity.tab.frame(width: width)).fittingSize.height
+        }
+        let usual = height("wk")
+        for label in ["30d", "90m", "150m"] { #expect(height(label) == usual) }
+    }
+
+    /// The working ring should draw around the symbol without shifting the text beside it.
+    @Test func theWorkingRingKeepsTheUsageHeaderInPlace() throws {
+        let activity = usage(claude: 0.42)
+        let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+        func header() throws -> Data {
+            let renderer = ImageRenderer(content: activity.tab.frame(width: width))
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            let name = try #require(image.cropping(to: CGRect(x: 70, y: 0, width: 120, height: 32)))
+            return try #require(name.dataProvider?.data) as Data
+        }
+        let idle = try header()
+        activity.noteClaudeRequestTime(1, session: "a")
+        activity.noteClaudeRequestTime(2, session: "a")
+        #expect(try header() == idle)
+    }
+
     /// A subscription with one limit starts as high as one that has two: centered, it sat lower.
     @Test func usageColumnsStartAtTheSameHeight() throws {
         let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset

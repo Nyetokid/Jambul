@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
 @testable import Jambul
 
@@ -248,6 +249,40 @@ struct AgentActivityTests {
         agent.receive(event(.sessionEnd))
         #expect(agent.sessions.isEmpty)
         #expect(!agent.isLive)
+    }
+
+    @Test func longProjectsLeaveTheRequestStatusVisible() throws {
+        func statusPixels(project: String) throws -> Int {
+            let agent = makeAgent()
+            agent.connectedProviders = [.claude]
+            agent.receive(event(.permission, tool: "Bash", cwd: "/work/\(project)"))
+            let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+            let renderer = ImageRenderer(content: agent.tab.frame(width: width).foregroundStyle(.white))
+            let image = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            // Only the request status is yellow on the right half of the row.
+            var yellow = 0
+            for y in 0..<image.pixelsHigh {
+                for x in (image.pixelsWide / 2)..<image.pixelsWide {
+                    guard let color = image.colorAt(x: x, y: y), color.alphaComponent > 0.5 else { continue }
+                    if color.redComponent > 0.8 && color.blueComponent < 0.4 { yellow += 1 }
+                }
+            }
+            return yellow
+        }
+        let short = try statusPixels(project: "Demo")
+        #expect(short > 0)
+        #expect(try statusPixels(project: String(repeating: "LongProject", count: 8)) == short)
+    }
+
+    @Test func aShortLastPageKeepsTheSessionControlsInPlace() {
+        let agent = makeAgent()
+        agent.connectedProviders = [.claude]
+        for i in 1...3 { agent.receive(event(.prompt, session: "s\(i)")) }
+        let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+        func height() -> CGFloat { NSHostingView(rootView: agent.tab.frame(width: width)).fittingSize.height }
+        let first = height()
+        agent.sessionPage = 1
+        #expect(abs(height() - first) <= 1)
     }
 
     @Test func sessionsShowTheMostPressingFirst() {

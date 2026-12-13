@@ -162,10 +162,33 @@ final class HomeTests {
         #expect(asked.count == 1)
     }
 
+    /// Moving the ellipsis from one end to the other only changes the image if the value was cut short.
+    @Test func fiveCardsLeaveRoomForLongValues() throws {
+        let content = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+        let width = (content - 4 * HomeCardStyle.spacing) / 5
+        func card(_ value: String, truncating end: Text.TruncationMode) throws -> Data {
+            let view = HomeCardContent(Text("")) { EmptyView() } value: { Text(value).truncationMode(end) }
+                .homeCardFrame(fill: 0)
+                .frame(width: width, height: HomeCardStyle.height)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            return try #require(image.dataProvider?.data) as Data
+        }
+        let since = Date(timeIntervalSinceReferenceDate: 0)
+        let durations = [13, 100].map { hours in
+            KeepAwakeActivity.onFor(since: since, at: since.addingTimeInterval(Double(hours * 3600 + 60)))
+        }
+        for value in durations + ["10 active", "Unknown", "1:59:59"] {
+            #expect(try card(value, truncating: .head) == card(value, truncating: .tail), "\(value) was truncated")
+        }
+    }
+
     @Test func keepAwakesCardSaysOnUntilAMinuteHasPassed() {
         let since = Date(timeIntervalSinceReferenceDate: 0)
         #expect(KeepAwakeActivity.onFor(since: since, at: since.addingTimeInterval(59)) == "On")
         #expect(KeepAwakeActivity.onFor(since: since, at: since.addingTimeInterval(60)) == "1m")
         #expect(KeepAwakeActivity.onFor(since: since, at: since.addingTimeInterval(65 * 60)) == "1h 05m")
+        #expect(KeepAwakeActivity.onFor(since: since, at: since.addingTimeInterval(605 * 60)) == "10h05")
     }
 }

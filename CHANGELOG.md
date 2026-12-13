@@ -9,6 +9,10 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 - Charging, on battery and fully charged peeks stay half a second longer, so the bird has time to come up.
 
 ### Fixed
+- Long project names leave the session status visible, and the page controls stay in place on a short last page.
+- Long Keep Awake times and session counts fit on Home even with five cards.
+- Usage shows whole percentages accurately, leaves empty bars empty and keeps longer window labels on one line.
+- Claude’s working ring no longer shifts the text beside it.
 - A usage limit at 100% keeps its percent sign on the same line in the Usage tab, and reads in full on Home beside a coding session's card.
 
 ## [0.10.0] - 2026-12-09

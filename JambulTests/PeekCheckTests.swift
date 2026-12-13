@@ -26,6 +26,12 @@ struct PeekCheckTests {
         #expect(difference < 0.02, "\(difference * 100)% of what is drawn differs from a whole circle")
     }
 
+    @Test func aProgressBarFillsFromEmptyWithoutALeadingDot() throws {
+        let bar = PeekProgress(fraction: 0, tint: .white, drains: false).frame(width: 200)
+        let track = Capsule().fill(.white.opacity(0.12)).frame(width: 200, height: 2)
+        #expect(try Self.difference(bar, track) == 0)
+    }
+
     /// The share of the pixels drawn in either view whose coverage differs by more than half.
     private static func difference(_ first: some View, _ second: some View) throws -> Double {
         let a = try coverage(of: first), b = try coverage(of: second)

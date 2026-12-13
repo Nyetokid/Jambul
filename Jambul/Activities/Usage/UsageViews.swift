@@ -209,7 +209,8 @@ private struct UsageColumn: View {
                         .opacity(appeared ? 1 : 0)
                 }
             }
-            VStack(spacing: 6) {
+            // The longest label sets the start of both bars, including windows like "30d" and "90m".
+            Grid(alignment: .leading, horizontalSpacing: 7, verticalSpacing: 6) {
                 ForEach(Array(bars.enumerated()), id: \.offset) { offset, window in
                     UsageBar(window: window, provider: provider, now: now, shown: appeared, delay: barDelay(offset))
                 }
@@ -245,18 +246,18 @@ private struct UsageColumn: View {
 
     /// The symbol popping in, with a ring turning around Claude's while Claude Code works.
     private var logo: some View {
-        ZStack {
-            ProviderSymbol(provider: provider, size: 28)
-            if provider == .claude, activity.isClaudeWorking {
-                Circle()
-                    .trim(from: 0, to: 0.3)
-                    .stroke(provider.brandColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .frame(width: 32, height: 32)
-                    .rotationEffect(.degrees(-90 + Double(workingTurns) * Motion.Usage.workingStepAngle))
+        ProviderSymbol(provider: provider, size: 28)
+            .overlay {
+                if provider == .claude, activity.isClaudeWorking {
+                    Circle()
+                        .trim(from: 0, to: 0.3)
+                        .stroke(provider.brandColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .frame(width: 32, height: 32)
+                        .rotationEffect(.degrees(-90 + Double(workingTurns) * Motion.Usage.workingStepAngle))
+                }
             }
-        }
-        .scaleEffect(appeared || reduceMotion ? 1 : Motion.Usage.popScale)
-        .opacity(appeared ? 1 : 0)
+            .scaleEffect(appeared || reduceMotion ? 1 : Motion.Usage.popScale)
+            .opacity(appeared ? 1 : 0)
     }
 
     @ViewBuilder private var detail: some View {
@@ -293,22 +294,15 @@ private struct UsageBar: View {
     var body: some View {
         let used = window.used(at: now)
         let color = UsageActivity.color(for: used, provider: provider)
-        HStack(spacing: 7) {
+        GridRow {
             Text(window.label)
-                .frame(width: 16, alignment: .leading)
+                .lineLimit(1)
+                .frame(minWidth: 16, alignment: .leading)
                 .foregroundStyle(.secondary)
-            GeometryReader { proxy in
-                Capsule()
-                    .fill(.white.opacity(0.14))
-                    .overlay(alignment: .leading) {
-                        Capsule()
-                            .fill(color)
-                            .frame(width: proxy.size.width * (shown ? max(used, 0.03) : 0))
-                            .animation(Motion.Usage.fill.delay(delay), value: shown)
-                            .animation(Motion.valueChange, value: used)
-                    }
-            }
-            .frame(height: 4)
+            IslandProgressTrack(fraction: shown ? used : 0, tint: color, trackOpacity: 0.14)
+                .frame(height: 4)
+                .animation(Motion.Usage.fill.delay(delay), value: shown)
+                .animation(Motion.valueChange, value: used)
             // As wide as "100%", the most a limit shows, so a limit that has run out keeps its percent sign on the line.
             Text(verbatim: UsageActivity.percentText(1))
                 .hidden()

@@ -189,11 +189,17 @@ struct AgentTab: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
             } else {
+                let visible = activity.visibleSessions(in: sessions)
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(activity.visibleSessions(in: sessions)) { session in
+                    ForEach(visible) { session in
                         AgentRow(session: session) { activity.openTerminal(for: session) }
+                            .frame(minHeight: IslandButtonStyle.roundSize)
                     }
                     if lastPage > 0 {
+                        // Keep the page controls under the pointer when the last page has only one row.
+                        if visible.count < Self.rowsShown {
+                            Color.clear.frame(height: IslandButtonStyle.roundSize)
+                        }
                         HStack(spacing: 6) {
                             if shownPage > 0 {
                                 Button("Previous", systemImage: "chevron.left") { activity.sessionPage = shownPage - 1 }
@@ -232,10 +238,11 @@ private struct AgentRow: View {
                     ProviderSymbol(provider: session.provider, size: 12)
                     Text(session.project)
                         .font(.system(size: 13, weight: .semibold))
-                        .layoutPriority(1)
+                        .truncationMode(.middle)
                     Spacer(minLength: 0)
                     AgentStatusLine(session: session)
                         .font(.system(size: 11, weight: .medium))
+                        .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(session.needsYou ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -272,7 +279,7 @@ private struct AgentRow: View {
     }
 }
 
-/// The sessions' card on Home: the most pressing one's state, large, over its project.
+/// The sessions' card on Home: the most pressing session's state or the number of active sessions.
 private struct AgentHomeCard: View {
     let activity: AgentActivity
     @Environment(\.islandIsVisible) private var isVisible
