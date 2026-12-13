@@ -74,6 +74,44 @@ struct InputSocketTests {
         #expect(dropped.inputs.isEmpty)
     }
 
+    @Test func liveCommandsKeepLineOrderAndDisconnectOnEOF() async throws {
+        let path = folder.appending(path: "l.sock").path
+        var received: [(UUID, Data?)] = []
+        let socket = InputSocket(path: path, name: "test", lineLimit: 6) { received.append(($0, $1)) }
+        try socket.start()
+        defer {
+            socket.stop()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        var connection = InputConnection(path: path)
+        try #require(connection != nil)
+        #expect(connection?.send(Data("one\npart".utf8)) == true)
+        try await waitUntil { received.count == 1 }
+        #expect(connection?.send(Data("2\nextra".utf8)) == true)
+        connection = nil
+        try await waitUntil { received.count == 3 }
+        #expect(received.map(\.1) == [Data("one".utf8), Data("part2".utf8), nil])
+        #expect(Set(received.map(\.0)).count == 1)
+        try send(Data("1234567\n".utf8), to: path)
+        try await waitUntil { received.count == 4 }
+        #expect(received[3].1 == nil)
+        #expect(received[3].0 != received[0].0)
+        try send(Data("first\nsecond\nthird\n".utf8), to: path)
+        try await waitUntil { received.count >= 7 }
+        #expect(received.dropFirst(4).map(\.1) == [Data("first".utf8), Data("second".utf8), nil])
+    }
+
+    @Test func neverOverwritesAnUnrelatedFile() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "live.sock")
+        let existing = Data("not a socket".utf8)
+        try existing.write(to: url)
+        let socket = InputSocket(path: url.path) { _ in }
+        #expect(throws: POSIXError.self) { try socket.start() }
+        #expect(try Data(contentsOf: url) == existing)
+    }
+
     @Test func onlyTheOwnerCanReachIt() throws {
         let path = folder.appending(path: "u.sock").path
         let socket = InputSocket(path: path) { _ in }

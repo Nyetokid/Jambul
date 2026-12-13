@@ -56,6 +56,12 @@ Hover opens the island after a short intent delay, leaving closes it, and a clic
 - One wait at a time, for the next limit to start over.
 - Each AI tool has a symbol of Jambul's own rather than its logo (`ProviderSymbol`): its initial in its color, or `>_` for Codex. Every usage motion plays once, except the ring around Claude's symbol while Claude Code works: it turns a step on a 2 s beat, holding still in between, and only while the open island shows it. Claude Code also sends its status line on a timer, so "working" means a session's request time grew in the last 20 s.
 
+## Live Activities
+
+- `LiveCLI` runs before AppKit. `run` launches the command with `posix_spawnp` and waits for its exit status. The command inherits the terminal, not the socket. `progress` sends an integer percentage on a separate connection, identified by `JAMBUL_RUN_ID`.
+- On `live.sock`, `InputSocket` delivers newline-delimited records and EOF in order. Only the connection that started a command can finish it. Losing that connection ends tracking without reporting success. Reporters can arrive out of order, so the highest percentage wins, even if it arrives before the start. The app never executes a command from the socket.
+- `CommandActivity` registers its tab on the first run and keeps the last result in memory. Home shows a line below the cards while a command runs. A Keep Awake hold started here ends when the last connection finishes or disconnects and is never restored across launches.
+
 ## Coding sessions
 
 - `AgentActivity` keeps sessions in memory under a key made from the provider and the session ID. It owns one tab, one Home card and one compact activity. Unanswered requests lead the list in the order they arrived. The compact slot uses the same ordering and shows a count when several sessions are active. Opening captures the session glyph to keep its destination stable even if a new request arrives.

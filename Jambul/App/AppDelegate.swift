@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         socketPath: Self.supportFolder.appending(path: "usage.sock").path)
     private lazy var agent = AgentActivity(activities: activities)
     private var agentSocket: InputSocket?
+    private var liveSocket: InputSocket?
     private var appliedAgentProviders: Set<UsageProvider>?
     private lazy var sessionRelay = SessionRelay(executable: Self.supportFolder.appending(path: "session-relay"),
                                                  socketPath: agentHooks.socketPath)
@@ -82,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         startUsage()
         startAgent(keepAwake: keepAwake)
+        startLiveActivities(keepAwake: keepAwake)
         statusItem = makeStatusItem()
         startUpdateCheck()
         // Once the island is there for its peeks; the first reading is only a starting point.
@@ -282,6 +284,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             usage.markProblem(.claude, String(localized: "Couldn’t listen for Claude Code"))
             Logger.app.error("usage: couldn't open the socket: \(error, privacy: .public)")
+        }
+    }
+
+    // MARK: - Live Activities
+
+    private func startLiveActivities(keepAwake: KeepAwakeActivity) {
+        let commands = CommandActivity(activities: activities, keepAwake: keepAwake)
+        let socket = InputSocket(path: LiveCLI.socketPath, name: "live activities", lineLimit: LiveEvent.lineLimit) {
+            connection, data in commands.receive(connection, data)
+        }
+        do {
+            try socket.start()
+            liveSocket = socket
+        } catch {
+            Logger.app.error("live activities: couldn't open the socket")
         }
     }
 

@@ -443,7 +443,7 @@ private struct PeekSparks: View {
     }
 }
 
-/// The track shared by peeks and the Usage tab. A reset leaves no colored dot behind.
+/// The track shared by peeks, usage limits and live commands. Zero leaves no colored dot behind.
 struct IslandProgressTrack: View {
     let fraction: Double
     let tint: Color

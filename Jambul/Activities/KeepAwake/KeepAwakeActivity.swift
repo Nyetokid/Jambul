@@ -30,6 +30,9 @@ final class KeepAwakeActivity: IslandActivity {
     private(set) var since: Date?
     /// On until the monitored coding sessions finish their turns.
     private(set) var untilAgentsFinish = false
+    /// Command connections end when Jambul quits, so this mode never survives a relaunch.
+    private(set) var untilCommandsFinish = false
+    var priority: ActivityPriority { untilCommandsFinish ? .low : .normal }
     /// Whether a monitored session is in a turn now. Views read it to offer Until Done.
     @ObservationIgnored var agentsAreWorking: @MainActor () -> Bool = { false }
     /// True for the moment the eyes take to close after it is turned off, before it leaves the island.
@@ -98,6 +101,18 @@ final class KeepAwakeActivity: IslandActivity {
         Logger.activities.notice("keep awake on\(untilAgentsFinish ? " until agents finish" : "", privacy: .public)")
     }
 
+    /// Only an explicit click in Live Activities can start this hold. Never take over an existing one.
+    func startUntilCommandsFinish() {
+        guard !isLive else { return }
+        untilCommandsFinish = true
+        since = now()
+        holdScreen(true)
+    }
+
+    func commandsFinished() {
+        if untilCommandsFinish { stop(.smile) }
+    }
+
     /// Jambul stopped following coding sessions: it stays on, now until the owner turns it off.
     func stopWaitingForAgents() {
         guard untilAgentsFinish else { return }
@@ -121,6 +136,7 @@ final class KeepAwakeActivity: IslandActivity {
         closeTask?.cancel()
         isClosing = false
         untilAgentsFinish = false
+        untilCommandsFinish = false
         defaults.removeObject(forKey: Self.untilAgentsFinishKey)
         begin(since: date)
     }
@@ -141,6 +157,8 @@ final class KeepAwakeActivity: IslandActivity {
     func stop(_ closing: EyesClosing = .plain) {
         guard isOn else { return }
         holdScreen(false)
+        untilAgentsFinish = false
+        untilCommandsFinish = false
         forget()
         self.closing = closing
         isClosing = true
