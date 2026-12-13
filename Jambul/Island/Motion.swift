@@ -27,7 +27,11 @@ enum Motion {
     /// panel never cuts off a spring still moving.
     static let islandSettles: Duration = .seconds(1)
 
-    /// A control inside the island sinking under the pointer and springing back.
+    /// A single glint along the bottom edge as the opening spring settles.
+    static let edgeShine: Animation = .timingCurve(0.35, 0.12, 0.35, 1, duration: 0.64).delay(0.04)
+
+    /// A control rising under the pointer and sinking on press.
+    static let buttonLift: CGFloat = 1.035
     static let buttonPress: Animation = .spring(duration: 0.2, bounce: 0)
 
     /// Keep Awake's eyes blinking: shut and open again in this long.
@@ -99,17 +103,16 @@ enum Motion {
             removal: AnyTransition(.blurReplace).animation(.easeIn(duration: 0.1)))
     }
 
-    /// Changing tabs: the highlight slides over to the chosen tab. It settles in about half a second and only moves
-    /// on a click, so it costs nothing at rest.
+    /// The highlight and incoming content settle together, with little overshoot.
     static var tabChange: Animation {
-        reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.35, bounce: 0.15)
+        reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.32, bounce: 0.06)
     }
 
     /// A tab's symbol brightening under the pointer.
     static let tabHover: Animation = .easeOut(duration: 0.15)
 
     /// How far a tab's content travels as it comes in.
-    static let tabSlide: CGFloat = 22
+    static let tabSlide: CGFloat = 14
 
     /// A tab's content coming in from the side its tab lies on, while the content it replaces fades where it is. Only
     /// the arrival has a direction: a view leaving keeps the transition it last had, which can face the old way.
@@ -117,7 +120,7 @@ enum Motion {
         if reduceMotion { return .opacity.animation(.easeInOut(duration: 0.15)) }
         return .asymmetric(
             insertion: .offset(x: edge == .trailing ? tabSlide : -tabSlide).combined(with: .opacity),
-            removal: .opacity.animation(.easeIn(duration: 0.1)))
+            removal: .opacity.animation(.easeOut(duration: 0.13)))
     }
 
     /// A value changing, like a usage percentage taking a new color, and a symbol trading places with another, like

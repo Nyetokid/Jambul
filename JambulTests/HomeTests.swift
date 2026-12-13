@@ -94,6 +94,34 @@ final class HomeTests {
         #expect(cards == [keepAwake.id, timer.id, battery.id])
     }
 
+    /// Check both lines of a quiet card against its actual background, including any dimming by the button style.
+    @Test func anIdleTimersLabelAndValueStayReadable() throws {
+        activities.register(TimerActivity(activities: activities, keepsMacAwake: false))
+        let card = HomeTab(center: activities)
+            .frame(width: 96, height: HomeCardStyle.height)
+            .foregroundStyle(.white)
+            .background(.black)
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 2
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        // The card is monochrome. Linearize one sRGB channel for its relative luminance.
+        func luminance(_ x: Int, _ y: Int) throws -> CGFloat {
+            let c = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)).redComponent
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        let background = try luminance(bitmap.pixelsWide - 24, bitmap.pixelsHigh / 2)
+        // At 2×, sample the ink inside the value and label separately, leaving out the glyph above them.
+        for rows in [76..<106, 114..<136] {
+            var ink: CGFloat = 0
+            for y in rows {
+                for x in 22..<140 { ink = max(ink, try luminance(x, y)) }
+            }
+            let contrast = (ink + 0.05) / (background + 0.05)
+            #expect(contrast >= 4.5, "Rows \(rows) are too dim")
+        }
+    }
+
     /// Each subscription the owner turned on fits on the usage card, as wide as one of four beside the MacBook Air's
     /// notch, and with three the card's name gives way to them.
     @Test(arguments: [1, 2, 3])

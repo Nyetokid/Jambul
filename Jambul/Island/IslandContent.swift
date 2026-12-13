@@ -525,23 +525,22 @@ struct ExpandedContent: View {
 /// One button per activity, split between the two sides of the camera (`IslandLayout.tabSides`): each side lines up
 /// with the edge of the content below it, the left on its left and the right on its right. A symbol shows in color
 /// while its activity has something going on (`tabTint`), chosen or not; the chosen tab sits on a highlight that
-/// slides over as the choice changes, across the camera too.
+/// slides between neighbors and fades across the camera.
 struct IslandTabBar: View {
     let tabs: [any IslandActivity]
     let selected: String?
     /// Each button's width, narrower than `IslandLayout.tabButtonSize` when more tabs must fit (`tabButtonWidth`).
     var buttonWidth = IslandLayout.tabButtonSize.width
     let select: (String) -> Void
-    @Namespace private var highlight
 
     var body: some View {
         let sides = IslandLayout.tabSides(count: tabs.count)
         HStack(spacing: 0) {
             IslandTabGroup(tabs: Array(tabs.prefix(sides.leading)), selected: selected, buttonWidth: buttonWidth,
-                           highlight: highlight, select: select)
+                           select: select)
             Spacer(minLength: 0)
             IslandTabGroup(tabs: Array(tabs.suffix(sides.trailing)), selected: selected, buttonWidth: buttonWidth,
-                           highlight: highlight, select: select)
+                           select: select)
         }
     }
 }
@@ -551,8 +550,10 @@ struct IslandTabGroup: View {
     let tabs: [any IslandActivity]
     let selected: String?
     var buttonWidth = IslandLayout.tabButtonSize.width
-    let highlight: Namespace.ID
     let select: (String) -> Void
+    // One namespace per side keeps the highlight from sliding out of sight behind the camera.
+    @Namespace private var highlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: IslandLayout.tabButtonSpacing) {
@@ -563,9 +564,10 @@ struct IslandTabGroup: View {
                                    width: buttonWidth)
                         .background {
                             if isSelected {
-                                Capsule()
-                                    .fill(.white.opacity(0.15))
-                                    .matchedGeometryEffect(id: "highlight", in: highlight)
+                                IslandGlass()
+                                    .matchedGeometryEffect(id: reduceMotion ? activity.id : "highlight", in: highlight)
+                                    .transition(.opacity)
+                                    .allowsHitTesting(false)
                             }
                         }
                 }

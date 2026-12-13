@@ -75,6 +75,28 @@ struct TimerActivityTests {
         #expect(timer.remaining(at: clock.now) == 300)
     }
 
+    /// Half of a five-minute timer fills half the edge, not half of five minutes on the hour dial.
+    @Test func theTimerEdgeMeasuresTheWholeCountdown() throws {
+        let timer = TimerActivity(activities: activities, now: { [clock] in clock.now }, keepsMacAwake: false)
+        timer.start(.seconds(300))
+        clock.advance(by: 150)
+        timer.pause()
+        clock.advance(by: 120)
+
+        let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+        let tab = timer.tab.frame(width: width, height: 100)
+            .padding(.bottom, IslandLayout.expandedContentBottomInset)
+            .background(.black)
+        let renderer = ImageRenderer(content: tab)
+        renderer.scale = 2
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let y = bitmap.pixelsHigh - 6
+        let left = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 4, y: y)?.usingColorSpace(.sRGB))
+        let right = try #require(bitmap.colorAt(x: 3 * bitmap.pixelsWide / 4, y: y)?.usingColorSpace(.sRGB))
+        #expect(left.redComponent > right.redComponent + 0.15)
+        #expect(right.redComponent > 0)
+    }
+
     @Test func aResumedTimerFinishesAtItsShiftedEnd() async throws {
         let timer = TimerActivity(activities: activities, onFinish: { [log] in log.chimes += 1 })
         timer.start(.milliseconds(400))

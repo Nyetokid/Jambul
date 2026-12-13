@@ -81,7 +81,7 @@ struct HomeCardContent<Glyph: View, Value: View>: View {
                 .overlay(alignment: .leadingFirstTextBaseline) {
                     label
                         .font(HomeCardStyle.labelFont)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HomeCardStyle.labelColor)
                 }
         }
         .lineLimit(1)
@@ -99,13 +99,13 @@ enum HomeCardStyle {
     static let padding = EdgeInsets(top: 10, leading: 11, bottom: 10, trailing: 11)
     static let glyphHeight: CGFloat = 18
     static let labelFont = Font.system(size: 11, weight: .medium)
-    /// The card's fill at rest, under the pointer, and pressed, a step brighter each time.
-    static let fill = 0.08
-    /// A card with nothing going on: a fainter fill, and its content dimmed.
-    static let quietFill = 0.045
-    static let quietOpacity = 0.7
-    static let hoveredFill = 0.11
-    static let pressedFill = 0.16
+    static let labelColor = Color.white.opacity(0.66)
+    static let offColor = Color.white.opacity(0.76)
+    /// Darken the surface of a quiet card, not its label.
+    static let quietFill = 0.07
+    static let fill = 0.105
+    static let hoveredFill = 0.145
+    static let pressedFill = 0.19
 }
 
 extension View {
@@ -134,7 +134,6 @@ private struct HomeCardButton: View {
 
     var body: some View {
         configuration.label
-            .opacity(isQuiet && !isHovered ? HomeCardStyle.quietOpacity : 1)
             .homeCardFrame(fill: configuration.isPressed ? HomeCardStyle.pressedFill
                            : isHovered ? HomeCardStyle.hoveredFill
                            : isQuiet ? HomeCardStyle.quietFill : HomeCardStyle.fill)

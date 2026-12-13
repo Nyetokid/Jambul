@@ -125,7 +125,7 @@ private struct UsageHomeCard: View {
                 Spacer(minLength: 0)
                 Text("Usage")
                     .font(HomeCardStyle.labelFont)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(HomeCardStyle.labelColor)
             }
         }
         .lineLimit(1)
