@@ -255,8 +255,16 @@ struct UsageActivityTests {
         #expect(log.peeks.count == count)
     }
 
+    @Test func wholePercentagesKeepTheirValue() {
+        for percent in 0...100 {
+            let fraction = Double(percent) / 100
+            #expect(UsageActivity.percentText(fraction) == fraction.formatted(.percent.precision(.fractionLength(0))))
+        }
+    }
+
     @Test func aPercentageNeverReads100BeforeTheLimitRunsOut() {
         #expect(UsageActivity.percentText(0.999).hasPrefix("99"))
+        #expect(UsageActivity.percentText(1.0.nextDown).hasPrefix("99"))
         #expect(UsageActivity.percentText(1).hasPrefix("100"))
     }
 

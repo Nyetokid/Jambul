@@ -310,7 +310,8 @@ final class UsageActivity: IslandActivity {
 
     /// A percentage, rounded down so it never reads 100% before the limit has run out.
     static func percentText(_ used: Double) -> String {
-        ((used * 100).rounded(.down) / 100).formatted(.percent.precision(.fractionLength(0)))
+        // Let the formatter scale the fraction: 0.29 * 100 falls just short of 29 in binary.
+        used.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .down))
     }
 
     // MARK: - Keeping track

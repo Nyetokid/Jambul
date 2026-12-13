@@ -443,6 +443,23 @@ private struct PeekSparks: View {
     }
 }
 
+/// The track shared by peeks and the Usage tab. A reset leaves no colored dot behind.
+struct IslandProgressTrack: View {
+    let fraction: Double
+    let tint: Color
+    let trackOpacity: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            Capsule()
+                .fill(.white.opacity(trackOpacity))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(tint).frame(width: proxy.size.width * fraction)
+                }
+        }
+    }
+}
+
 /// The thin bar under a peek's message, filling to `fraction`, or draining to it from full.
 struct PeekProgress: View {
     let fraction: Double
@@ -451,19 +468,11 @@ struct PeekProgress: View {
     @State private var shown = false
 
     var body: some View {
-        GeometryReader { proxy in
-            Capsule()
-                .fill(.white.opacity(0.12))
-                .overlay(alignment: .leading) {
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: proxy.size.width * max(shown ? fraction : (drains ? 1 : 0), 0.02))
-                }
-        }
-        .frame(height: 2)
-        .onAppear {
-            withAnimation(drains ? Motion.Usage.drain : Motion.Usage.fill) { shown = true }
-        }
+        IslandProgressTrack(fraction: shown ? fraction : (drains ? 1 : 0), tint: tint, trackOpacity: 0.12)
+            .frame(height: 2)
+            .onAppear {
+                withAnimation(drains ? Motion.Usage.drain : Motion.Usage.fill) { shown = true }
+            }
     }
 }
 

@@ -69,6 +69,8 @@ struct HomeCardContent<Glyph: View, Value: View>: View {
             value
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
                 .monospacedDigit()
+                // On a five-card Home, "10 active" and "Unknown" need a little more room than the labels.
+                .minimumScaleFactor(0.65)
             // A label that shrinks to fit keeps its line's full height and baseline, so it and the value above it stay
             // level with the other cards'. Shrunk, it took less height and pushed the value down a few points
             // (measured).

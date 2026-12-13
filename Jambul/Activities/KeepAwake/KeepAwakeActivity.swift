@@ -195,23 +195,25 @@ final class KeepAwakeActivity: IslandActivity {
     static func compactOnFor(_ seconds: TimeInterval) -> String {
         let minutes = max(Int(seconds / 60), 0)
         if minutes < 1 { return String(localized: "On") }
-        if minutes < 60 { return "\(minutes)m" }
         let hours = minutes / 60
-        if hours < 10 { return "\(hours)h" + String(format: "%02d", minutes % 60) }
+        if hours < 10 { return elapsed(seconds, compact: true) }
         return hours < 100 ? "\(hours)h" : "\(hours / 24)d"
     }
 
-    /// What its card on Home says: "On" for the first minute, then for how long, like "12m" or "1h 05m". Never "0m".
+    /// Home keeps the minutes even with two or three digits of hours: "13h05" fits where "13h 05m" would not.
     static func onFor(since: Date, at date: Date) -> String {
         let seconds = date.timeIntervalSince(since)
-        return seconds >= 60 ? elapsed(seconds) : String(localized: "On")
+        guard seconds >= 60 else { return String(localized: "On") }
+        return elapsed(seconds, compact: seconds >= 10 * 3_600)
     }
 
-    /// How long it has been on, like "12m" or "1h 05m".
-    static func elapsed(_ seconds: TimeInterval) -> String {
+    /// How long it has been on, like "12m", "1h 05m" or, in less room, "1h05".
+    static func elapsed(_ seconds: TimeInterval, compact: Bool = false) -> String {
         let minutes = max(Int(seconds / 60), 0)
         let hours = minutes / 60
-        return hours > 0 ? "\(hours)h " + String(format: "%02dm", minutes % 60) : "\(minutes)m"
+        guard hours > 0 else { return "\(minutes)m" }
+        let remainder = String(format: "%02d", minutes % 60)
+        return compact ? "\(hours)h\(remainder)" : "\(hours)h \(remainder)m"
     }
 
     /// This run of the Mac, which a restart changes.
