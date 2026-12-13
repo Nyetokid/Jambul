@@ -29,7 +29,21 @@ struct HomeTab: View {
     @Environment(\.selectIslandTab) private var selectTab
 
     var body: some View {
-        let activities = (center?.activities ?? []).filter(\.showsHomeCard)
+        let activities = center?.activities ?? []
+        VStack(spacing: 4) {
+            cards(activities.filter(\.showsHomeCard))
+            // A command name needs more room than a sixth card would leave it.
+            if let commands = activities.first(where: { $0 is CommandActivity }) as? CommandActivity,
+               let run = commands.current {
+                Button { selectTab(commands.id) } label: {
+                    CommandSummary(activity: commands, run: run)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func cards(_ activities: [any IslandActivity]) -> some View {
         HStack(spacing: HomeCardStyle.spacing) {
             ForEach(activities, id: \.id) { activity in
                 if activity.hasTab {

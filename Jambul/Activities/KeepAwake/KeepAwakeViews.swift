@@ -37,7 +37,8 @@ extension KeepAwakeActivity {
                             Text(Self.headline(since: since, at: date))
                                 .font(IslandLayout.tabHeadlineFont)
                                 .monospacedDigit()
-                            Text(Self.detailLine(since: since, at: date, untilAgentsFinish: self.untilAgentsFinish))
+                            Text(self.untilCommandsFinish ? String(localized: "Until commands finish")
+                                 : Self.detailLine(since: since, at: date, untilAgentsFinish: self.untilAgentsFinish))
                                 .font(IslandLayout.tabDetailFont)
                                 .foregroundStyle(.secondary)
                         }

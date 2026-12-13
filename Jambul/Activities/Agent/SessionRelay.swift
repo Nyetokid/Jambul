@@ -71,35 +71,6 @@ struct SessionRelay {
         guard data.count <= inputLimit, let update = AgentSessionUpdate.fromCLI(data, provider: provider, event: arguments[1],
                   terminal: environment["__CFBundleIdentifier"].flatMap { $0.isEmpty ? nil : $0 }, date: date),
               let payload = update.socketData else { return }
-        send(payload, to: arguments[2])
-    }
-
-    private static func send(_ data: Data, to path: String) {
-        var address = sockaddr_un()
-        let bytes = Array(path.utf8)
-        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { return }
-        address.sun_family = sa_family_t(AF_UNIX)
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
-        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard descriptor >= 0 else { return }
-        defer { close(descriptor) }
-        var noSignal: Int32 = 1
-        _ = setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
-        _ = fcntl(descriptor, F_SETFL, O_NONBLOCK)
-        let connected = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
-            }
-        }
-        guard connected == 0 else { return }
-        data.withUnsafeBytes { buffer in
-            guard let start = buffer.baseAddress else { return }
-            var offset = 0
-            while offset < buffer.count {
-                let sent = write(descriptor, start.advanced(by: offset), buffer.count - offset)
-                guard sent > 0 else { return }
-                offset += sent
-            }
-        }
+        InputConnection(path: arguments[2])?.send(payload)
     }
 }

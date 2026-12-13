@@ -9,6 +9,7 @@ Jambul turns the notch into a living island. Hover over it to open it, move away
 ## Features
 - **Timer:** start 1, 5, 10, 15, 25, 45 or 60 minutes from round buttons in the island; the one under the pointer shows on a dial with when it would end. A small dial and the time left rest beside the notch; open the island to add a minute, pause or cancel. When it ends you get a peek, a sound and haptic taps on the trackpad. If the Mac was asleep, the timer ends once it fully wakes; if the screen was locked, the peek waits until you unlock it.
 - **Keep Awake:** keeps the display on until you turn it off, for long downloads, builds or coding agents. A pair of eyes opens, blinks and falls asleep with it, and how long it has been on shows beside the notch. It turns itself off at 20% battery (or 5%, if you turned it on below 20%) or, when you choose Until Done, once the monitored coding sessions finish.
+- **[Live Activities](#live-activities):** follow terminal commands beside the notch, see progress from scripts that report it and keep the display on until the last command finishes.
 - **Battery:** peeks when the charger is plugged in or out and when the battery is full, plus low-battery warnings at 20% and 5% that wait until you can see them.
 - **System:** a tab with your Mac's temperature, memory, CPU load and free disk space, read only while it's open, naming the app using the most CPU while it's busy. Peeks warn when your Mac runs hot, works hard for ten minutes, or runs out of memory, and while it's hot or out of memory a sign stays beside the notch. You can turn the warnings off in Settings.
 - **Usage limits:** how much of your Claude and Codex limits you've used and when they start over. Peeks warn at 80% and 95% and when a limit runs out, and a peek tells you when it's back. Each subscription can be turned on or off in Settings; Codex starts off. Automatic Antigravity usage checks via headless `agy -p` are paused.
@@ -29,6 +30,30 @@ Jambul turns the notch into a living island. Hover over it to open it, move away
 
 Jambul lives in the notch and in the menu bar, not in the Dock.
 
+## Live Activities
+Open Jambul first. If it's in Applications, run these lines in Terminal:
+
+```sh
+alias jambul='/Applications/Jambul.app/Contents/MacOS/Jambul'
+jambul run --title "Unit Tests" -- make test
+```
+
+The alias lasts for this shell. Use the path to your copy if it's somewhere else. Put `--` before the command and its arguments. Without `--title`, the name is the executable's last path component.
+
+The notch shows elapsed time unless the command reports a percentage. Progress moves forward from 0 to 100; only the command exiting marks it done. For example:
+
+```sh
+jambul run --title "Progress demo" -- /bin/sh -c '
+  for n in 0 25 50 75 100; do
+    "$JAMBUL_CLI" progress "$n"
+    sleep 2
+  done'
+```
+
+Click the line under Home's cards or the terminal tab. **Next** switches between commands. **Keep Awake** here lasts until all monitored commands finish, including ones started later. It doesn't replace an existing hold. You can turn it off on the Keep Awake tab.
+
+The command runs in Terminal with its usual input, output and exit code. If Jambul isn't open, the command still runs. Quitting Jambul ends monitoring and the command's Keep Awake hold, not the command. Reopening doesn't reconnect it.
+
 ## Build from source
 You need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). Contributors also need [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
 
@@ -46,6 +71,8 @@ Once a day Jambul asks jambul.web.id whether a newer version is out, and tells y
 For Claude Code's sessions, once you agree in Settings, Jambul adds hooks to `~/.claude/settings.json`, keeping a copy of the original and leaving your other hooks as they are. Each hook hands what Claude Code tells it to Jambul over a socket only your account can open, and returns at once. When a session goes quiet in the middle of a turn, Jambul reads the end of its transcript to see whether you stopped it. Turning the sessions off takes Jambul's hooks out again.
 
 For Codex and Antigravity, Jambul's hooks relay session identifiers and status metadata over the same local socket. Codex's hooks live in `$CODEX_HOME/hooks.json` (`~/.codex/hooks.json` by default). Jambul reads status from the shared local Codex App Server when it is reachable, or reads turn markers from a session's local rollout when available. Antigravity's hooks live in `~/.gemini/config/hooks.json`. Jambul joins the `agy` status line to see when its confirmation dialog is open and preserves the user's status line output. Turning either client off removes Jambul's hooks and restores the status line it joined.
+
+Live Activities sends only a random run ID, the display name, optional progress and the exit status over a local socket. The island never receives the command line, environment or output. The last result stays in memory until another command starts or Jambul quits.
 
 Jambul gets usage limits from the tools on your Mac.
 - **Claude:** once you agree in Settings, Jambul adds itself to Claude Code's status line in `~/.claude/settings.json`, keeping a copy of the original. Your status line looks the same; it also hands its input to Jambul over a socket only your account can open. Turning Claude off puts your status line back exactly.

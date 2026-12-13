@@ -2,8 +2,8 @@ import Darwin
 import Foundation
 import os
 
-/// Listens on a Unix socket for what Claude Code hands over through its status line or its hooks: one input per
-/// connection, then the connection closes. It waits on the socket, so nothing runs between inputs.
+/// A Unix socket for local updates. Hooks send one input per connection. A running command keeps its connection
+/// open and sends one line per event, so even an abrupt disconnect ends the activity.
 ///
 /// The socket sits in a folder only the owner can open, so no other account on the Mac can reach it, and only files
 /// macOS keeps for the owner name it. A Unix socket's path is limited to 103 bytes.
@@ -17,18 +17,36 @@ final class InputSocket: @unchecked Sendable {
     private let name: String
     /// Whether an input larger than `maxInput` still arrives, cut to its first `maxInput` bytes, rather than not at all.
     private let keepsStartOfLargeInput: Bool
-    private let onInput: @MainActor (Data) -> Void
+    private let lineLimit: Int?
+    private let receive: @MainActor @Sendable (UUID, Data?) -> Void
     /// Everything below is touched only on `queue`.
     private let queue: DispatchQueue
     private var listener: DispatchSourceRead?
-    private var clients: [Int32: (source: DispatchSourceRead, data: Data)] = [:]
+    private struct Client {
+        let source: DispatchSourceRead
+        let id = UUID()
+        var data = Data()
+        var lines = 0
+    }
+    private var clients: [Int32: Client] = [:]
+    /// Keep a slot occupied until EOF reaches the main queue, not just until the sender hangs up.
+    private var lineClients = 0
 
-    init(path: String, name: String = "Claude Code's status line", keepsStartOfLargeInput: Bool = false,
-         onInput: @escaping @MainActor (Data) -> Void) {
+    convenience init(path: String, name: String = "Claude Code's status line", keepsStartOfLargeInput: Bool = false,
+                     onInput: @escaping @MainActor @Sendable (Data) -> Void) {
+        self.init(path: path, name: name, lineLimit: nil, keepsStartOfLargeInput: keepsStartOfLargeInput) { _, data in
+            if let data, !data.isEmpty { onInput(data) }
+        }
+    }
+
+    /// In line mode a nil payload ends the connection, including on an oversized record or a read error.
+    init(path: String, name: String, lineLimit: Int?, keepsStartOfLargeInput: Bool = false,
+         receive: @escaping @MainActor @Sendable (UUID, Data?) -> Void) {
         self.path = path
         self.name = name
+        self.lineLimit = lineLimit
         self.keepsStartOfLargeInput = keepsStartOfLargeInput
-        self.onInput = onInput
+        self.receive = receive
         queue = DispatchQueue(label: "com.debikurnia.Jambul.socket.\((path as NSString).lastPathComponent)")
     }
 
@@ -48,7 +66,11 @@ final class InputSocket: @unchecked Sendable {
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
-        unlink(path)
+        var existing = stat()
+        if lstat(path, &existing) == 0 {
+            guard existing.st_mode & S_IFMT == S_IFSOCK else { throw POSIXError(.EEXIST) }
+            unlink(path)
+        }
 
         let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
@@ -80,8 +102,7 @@ final class InputSocket: @unchecked Sendable {
         queue.sync {
             listener?.cancel()
             listener = nil
-            for (_, client) in clients { client.source.cancel() }
-            clients = [:]
+            for descriptor in Array(clients.keys) { finish(descriptor, delivering: nil) }
         }
         unlink(path)
     }
@@ -90,13 +111,17 @@ final class InputSocket: @unchecked Sendable {
         while true {
             let client = accept(listener, nil, nil)
             guard client >= 0 else { return }
+            if lineLimit != nil {
+                guard lineClients < 64 else { close(client); continue }
+                lineClients += 1
+            }
             _ = fcntl(client, F_SETFL, fcntl(client, F_GETFL) | O_NONBLOCK)
             var noSigPipe: Int32 = 1
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
             let source = DispatchSource.makeReadSource(fileDescriptor: client, queue: queue)
             source.setEventHandler { [weak self] in self?.read(client) }
             source.setCancelHandler { close(client) }
-            clients[client] = (source, Data())
+            clients[client] = Client(source: source)
             source.resume()
         }
     }
@@ -108,12 +133,24 @@ final class InputSocket: @unchecked Sendable {
             let count = Darwin.read(client, &buffer, buffer.count)
             if count > 0 {
                 entry.data.append(contentsOf: buffer[..<count])
-                if entry.data.count > Self.maxInput {
+                if let lineLimit {
+                    while let end = entry.data.firstIndex(of: 10) {
+                        let line = entry.data[..<end]
+                        // At most a start and finish, or a single percentage from a reporter.
+                        guard entry.lines < 2, !line.isEmpty, line.count <= lineLimit else {
+                            return finish(client, delivering: nil)
+                        }
+                        entry.lines += 1
+                        deliver(entry.id, Data(line))
+                        entry.data.removeSubrange(...end)
+                    }
+                    guard entry.data.count <= lineLimit else { return finish(client, delivering: nil) }
+                } else if entry.data.count > Self.maxInput {
                     finish(client, delivering: keepsStartOfLargeInput ? entry.data.prefix(Self.maxInput) : nil)
                     return
                 }
             } else if count == 0 {
-                finish(client, delivering: entry.data)
+                finish(client, delivering: lineLimit == nil ? entry.data : nil)
                 return
             } else if errno == EAGAIN || errno == EWOULDBLOCK {
                 clients[client] = entry
@@ -126,9 +163,18 @@ final class InputSocket: @unchecked Sendable {
     }
 
     private func finish(_ client: Int32, delivering data: Data?) {
-        clients.removeValue(forKey: client)?.source.cancel()
-        guard let data, !data.isEmpty else { return }
-        let onInput = onInput
-        Task { @MainActor in onInput(data) }
+        guard let entry = clients.removeValue(forKey: client) else { return }
+        entry.source.cancel()
+        deliver(entry.id, data)
+        if lineLimit != nil {
+            DispatchQueue.main.async { [weak self] in
+                self?.queue.async { [weak self] in self?.lineClients -= 1 }
+            }
+        }
+    }
+
+    private func deliver(_ id: UUID, _ data: Data?) {
+        // A short command can start and finish in one read. Keep both events and EOF in wire order.
+        DispatchQueue.main.async { [receive] in receive(id, data) }
     }
 }

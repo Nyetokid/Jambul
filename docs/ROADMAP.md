@@ -20,6 +20,7 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 - **Timer:** 1 to 60 minutes from round quick starts, on a dial whose orange slice shrinks like a kitchen timer's, with the time left beside the notch. It can get +1 minute, be paused or be cancelled. When it ends there's a peek, a sound and haptic taps, even if the screen was locked or the Mac asleep.
 - **Battery:** peeks when the charger is plugged in or out and when the battery is full, plus low-battery warnings at 20% and 5% that wait until someone can see them.
 - **Keep Awake:** keeps the display on until it's turned off, for long downloads, builds or agents. A pair of eyes opens, blinks and falls asleep with it, and how long it has been on shows beside the notch. It turns itself off at 20% battery, or at 5% if it was turned on below that.
+- **Live Activities:** terminal commands beside the notch, with elapsed time, optional progress from scripts and Keep Awake until the last command finishes.
 - **Several activities at once:** the most important keeps the right of the compact island, and the others take turns on its left.
 - **Tabs:** the open island shows one feature per tab, split between the two sides of the camera, with one color per feature. In full screen the day and time show below the camera.
 - **Home:** the first tab, with a card for each feature but System, where the island opens as Jambul starts. After that it opens on the tab you looked at last.
