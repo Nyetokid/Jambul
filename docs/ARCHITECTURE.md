@@ -60,7 +60,8 @@ Hover opens the island after a short intent delay, leaving closes it, and a clic
 
 - `LiveCLI` runs before AppKit. `run` launches the command with `posix_spawnp` and waits for its exit status. The command inherits the terminal, not the socket. `progress` sends an integer percentage on a separate connection, identified by `JAMBUL_RUN_ID`.
 - On `live.sock`, `InputSocket` delivers newline-delimited records and EOF in order. Only the connection that started a command can finish it. Losing that connection ends tracking without reporting success. Reporters can arrive out of order, so the highest percentage wins, even if it arrives before the start. The app never executes a command from the socket.
-- `CommandActivity` registers its tab on the first run and keeps the last result in memory. Home shows a line below the cards while a command runs. A Keep Awake hold started here ends when the last connection finishes or disconnects and is never restored across launches.
+- The app replies to a start with one byte. The wrapper starts the child before waiting up to 75 ms for that reply. Only the first 32 concurrent runs count toward Keep Awake. An unmonitored command still runs, with a warning on stderr. `scripts/run.sh` targets the accessory app by bundle and location, never the wrappers sharing its executable.
+- `CommandActivity` registers its tab on the first run. Home shows a line below the cards while a command runs. Exits share a peek for up to 400 ms, sent immediately when the last command ends. That last exit or disconnect releases a command hold, which never survives a relaunch. The tab retains the latest 32 undismissed failures and disconnects in memory even if their peeks were missed.
 
 ## Coding sessions
 

@@ -31,14 +31,16 @@ Jambul turns the notch into a living island. Hover over it to open it, move away
 Jambul lives in the notch and in the menu bar, not in the Dock.
 
 ## Live Activities
-Open Jambul first. If it's in Applications, run these lines in Terminal:
+Live Activities is in the source build, not the 0.10.0 download. [Build and open Jambul](#build-from-source) first. From the project directory, run:
 
 ```sh
-alias jambul='/Applications/Jambul.app/Contents/MacOS/Jambul'
+jambul_bin="$PWD/build/DerivedData/Build/Products/Debug/Jambul.app/Contents/MacOS/Jambul"
+jambul() { "$jambul_bin" "$@"; }
+jambul --version
 jambul run --title "Unit Tests" -- make test
 ```
 
-The alias lasts for this shell. Use the path to your copy if it's somewhere else. Put `--` before the command and its arguments. Without `--title`, the name is the executable's last path component.
+The function lasts for this shell. Put `--` before the command and its arguments. Without `--title`, the name is the executable's last path component. Use a single line of up to 160 UTF-8 bytes. `jambul --help` lists the commands.
 
 The notch shows elapsed time unless the command reports a percentage. Progress moves forward from 0 to 100; only the command exiting marks it done. For example:
 
@@ -52,7 +54,9 @@ jambul run --title "Progress demo" -- /bin/sh -c '
 
 Click the line under Home's cards or the terminal tab. **Next** switches between commands. **Keep Awake** here lasts until all monitored commands finish, including ones started later. It doesn't replace an existing hold. You can turn it off on the Keep Awake tab.
 
-The command runs in Terminal with its usual input, output and exit code. If Jambul isn't open, the command still runs. Quitting Jambul ends monitoring and the command's Keep Awake hold, not the command. Reopening doesn't reconnect it.
+Jambul monitors up to 32 commands at a time. If the island is full or closed, the command still runs in Terminal with its usual input, output and exit code, but Keep Awake won't wait for it. The CLI warns if the command isn't monitored or if the app doesn't confirm in time. Quitting Jambul ends monitoring and the command's Keep Awake hold, not the command. Reopening doesn't reconnect it.
+
+Commands that finish together share a peek. The terminal tab turns orange when a command fails or disconnects. Open it to see the name and exit code or disconnect notice, even if a later command succeeded. **Dismiss** clears one notice at a time.
 
 ## Build from source
 You need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). Contributors also need [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
@@ -72,7 +76,7 @@ For Claude Code's sessions, once you agree in Settings, Jambul adds hooks to `~/
 
 For Codex and Antigravity, Jambul's hooks relay session identifiers and status metadata over the same local socket. Codex's hooks live in `$CODEX_HOME/hooks.json` (`~/.codex/hooks.json` by default). Jambul reads status from the shared local Codex App Server when it is reachable, or reads turn markers from a session's local rollout when available. Antigravity's hooks live in `~/.gemini/config/hooks.json`. Jambul joins the `agy` status line to see when its confirmation dialog is open and preserves the user's status line output. Turning either client off removes Jambul's hooks and restores the status line it joined.
 
-Live Activities sends only a random run ID, the display name, optional progress and the exit status over a local socket. The island never receives the command line, environment or output. The last result stays in memory until another command starts or Jambul quits.
+Live Activities sends only a random run ID, the display name, optional progress and the exit status over a local socket. The island never receives the command line, environment or output. The last result stays in memory until another command starts or Jambul quits. The latest 32 undismissed failures and disconnects stay in memory until dismissed or Jambul quits.
 
 Jambul gets usage limits from the tools on your Mac.
 - **Claude:** once you agree in Settings, Jambul adds itself to Claude Code's status line in `~/.claude/settings.json`, keeping a copy of the original. Your status line looks the same; it also hands its input to Jambul over a socket only your account can open. Turning Claude off puts your status line back exactly.
