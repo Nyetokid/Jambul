@@ -88,6 +88,10 @@ final class IslandController: NSObject {
         }
     }
 
+    func installPrayer() -> PrayerActivity {
+        model.installPrayer(preferences: preferences)
+    }
+
     private func preferencesChanged() {
         model.hoverIntent = preferences.hoverSpeed.intent
         model.showsMascot = preferences.showsMascot

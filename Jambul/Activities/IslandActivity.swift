@@ -31,6 +31,8 @@ protocol IslandActivity: AnyObject, Observable {
     var compactGlyph: String? { get }
     /// Its own color, on its glyphs, its tab and its buttons, so each activity reads as itself at a glance.
     var tint: Color { get }
+    /// Some activities only show their tab while enabled.
+    var hasTab: Bool { get }
     /// The symbol on its tab.
     var tabSymbol: String { get }
     /// The color of that symbol while the activity has something going on, or nil while it has not: the symbol is then

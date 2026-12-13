@@ -19,6 +19,29 @@ enum HoverSpeed: String, CaseIterable, Identifiable {
     }
 }
 
+/// Keep the two parts of an EQuran selection together. A missing or unfamiliar region never starts reminders.
+struct PrayerPreferences: Codable, Equatable {
+    var enabled = false
+    private var province = ""
+    private var city = ""
+    var countdown = PrayerActivity.Settings.Countdown.ten
+    var fasting = false
+    var sound = false
+
+    var region: PrayerRegion? {
+        get { PrayerRegion(province: province, city: city) }
+        set {
+            province = newValue?.province ?? ""
+            city = newValue?.city ?? ""
+        }
+    }
+
+    var settings: PrayerActivity.Settings? {
+        guard enabled, let region else { return nil }
+        return .init(region: region, countdown: countdown, fasting: fasting, sound: sound)
+    }
+}
+
 /// The owner's settings. Each change is saved to `UserDefaults` right away.
 @MainActor
 @Observable
@@ -76,13 +99,25 @@ final class Preferences {
         didSet { save(showsMascot, for: .showsMascot) }
     }
 
-    /// Called after any setting changes.
+    var prayer: PrayerPreferences {
+        didSet {
+            guard prayer != oldValue, let data = try? JSONEncoder().encode(prayer) else { return }
+            defaults.set(data, forKey: Key.prayer.rawValue)
+            onPrayerChange?(prayer.settings)
+        }
+    }
+
+    @ObservationIgnored var onPrayerChange: ((PrayerActivity.Settings?) -> Void)?
+
+    /// Called after a general or AI Tools setting changes.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        prayer = defaults.data(forKey: Key.prayer.rawValue)
+            .flatMap { try? JSONDecoder().decode(PrayerPreferences.self, from: $0) } ?? PrayerPreferences()
         hoverSpeed = defaults.string(forKey: Key.hoverSpeed.rawValue).flatMap(HoverSpeed.init(rawValue:)) ?? .normal
         hapticTaps = min(max(defaults.object(forKey: Key.hapticTaps.rawValue) as? Int ?? 2, 0), 3)
         hidesInFullScreen = defaults.bool(forKey: Key.hidesInFullScreen.rawValue)
@@ -105,7 +140,7 @@ final class Preferences {
 
     private enum Key: String {
         case hoverSpeed, hapticTaps, hidesInFullScreen, timerSound, usageProviders, claudeStatusLineAgreed
-        case agentProviders, showsAgentSessions, warnsAboutSystem, showsMascot
+        case agentProviders, showsAgentSessions, warnsAboutSystem, showsMascot, prayer
     }
 
     private func save(_ value: Any, for key: Key) {

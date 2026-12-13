@@ -6,8 +6,9 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let activities = ActivityCenter()
     private let preferences = Preferences()
+    private var prayer: PrayerActivity?
     private lazy var settings = SettingsWindowController(preferences: preferences, usage: usage,
-                                                                 agent: agent)
+                                                        agent: agent, prayer: prayer)
     private var island: IslandController?
     private var statusItem: NSStatusItem?
     private lazy var home = HomeActivity(activities: activities)
@@ -86,6 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startLiveActivities(keepAwake: keepAwake)
         statusItem = makeStatusItem()
         startUpdateCheck()
+        prayer = island?.installPrayer()
+        prayer?.openSettings = { [weak self] in self?.settings.show(.prayer) }
         // Once the island is there for its peeks; the first reading is only a starting point.
         // The battery first, so its low-battery warning comes before Keep Awake saying it turned off.
         power.onChange = { [battery] in

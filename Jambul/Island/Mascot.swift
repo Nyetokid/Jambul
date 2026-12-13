@@ -12,7 +12,7 @@ enum Mascot: String, CaseIterable, Sendable {
     case usageHigh, usageUrgent, usageOut
     case charging, onBattery, fullyCharged, batteryLow
     case runningHot, tooHot, workingHard, outOfMemory
-    case keepAwakeOff
+    case keepAwakeOff, prayer
 
     /// The clips the bird comes up with in this moment; where there are several, one at random, never the one it came
     /// with last. A clip can serve several moments, and each moment still keeps its own count of the bird's visits
@@ -33,7 +33,7 @@ enum Mascot: String, CaseIterable, Sendable {
         // session's own peek follows at once.
         case .usageOut, .batteryLow, .keepAwakeOff: [.sleepy]
         case .charging: [.zap]
-        case .onBattery, .fullyCharged: [.doneNod]
+        case .onBattery, .fullyCharged, .prayer: [.doneNod]
         case .runningHot, .tooHot, .workingHard: [.hot]
         case .outOfMemory: [.dizzy]
         }
@@ -120,6 +120,7 @@ extension Mascot {
         case .workingHard: "Working Hard"
         case .outOfMemory: "Out of Memory"
         case .keepAwakeOff: "Keep Awake Off"
+        case .prayer: "Prayer"
         }
     }
 
@@ -209,6 +210,9 @@ extension Mascot {
                  subtitle: "Xcode uses 6.2 GB", duration: BatteryActivity.lowPeekDuration, mustBeSeen: true,
                  source: source, progress: 0.96, emphasis: "out of memory", motion: .pulse, priority: .system,
                  mascot: self)
+        case .prayer:
+            Peek(symbol: PrayerActivity.symbol, tint: .mint, title: "Iftar · Maghrib", detail: "18:02 WITA",
+                 subtitle: "Kota Makassar", duration: PrayerActivity.peekDuration, source: source, mascot: self)
         case .keepAwakeOff:
             Peek(symbol: "eye.slash.fill", tint: .cyan, title: "Keep Awake off", detail: "Battery 20%",
                  duration: KeepAwakeActivity.offPeekDuration, mustBeSeen: true, source: source, motion: .tiredEyes,
