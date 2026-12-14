@@ -294,7 +294,7 @@ final class KeepAwakeActivityTests {
         let notch = NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33)
         let room = CGSize(width: IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset,
                           height: IslandLayout.expandedContentRoom(notch))
-        // Off with Claude Code at work, its two buttons stand one above the other beside the line.
+        // Off with sessions at work, both buttons must fit below the text.
         keepAwake.agentsAreWorking = { true }
         for on in [false, true] {
             if on { keepAwake.start(since: clock.now.addingTimeInterval(-99 * 3_600)) }
@@ -316,18 +316,18 @@ final class KeepAwakeActivityTests {
         let moves = MoveStub()
         let beat = KeepAwakeBeat(gap: { 3_600 }, move: { moves.next() })
         let besideTheNotch = CountingFollower()
-        let onHome = CountingFollower()
+        let onTab = CountingFollower()
         beat.add(besideTheNotch)
-        beat.add(onHome)
+        beat.add(onTab)
         #expect(beat.isRunning)
         beat.tick()
         beat.tick()
         #expect(besideTheNotch.moves == [.blink, .glance(toRight: true)])
-        #expect(onHome.moves == besideTheNotch.moves)
+        #expect(onTab.moves == besideTheNotch.moves)
 
         beat.remove(besideTheNotch)
         #expect(beat.isRunning)
-        beat.remove(onHome)
+        beat.remove(onTab)
         #expect(!beat.isRunning)
     }
 
@@ -379,7 +379,7 @@ final class KeepAwakeActivityTests {
     }
 
     @Test func aShutEyeIsACurvedLidNotAFlatLine() throws {
-        for size in [EyesSize.compact, .card, .face] {
+        for size in [EyesSize.compact, .peek, .face] {
             let metrics = size.metrics
             let eyes = EyesView(metrics: metrics, tint: .cyan, lidColor: .white, isOpen: false, opensAsItAppears: false)
             let lids = shapes(in: try #require(eyes.layer)).filter { $0.opacity > 0 }
@@ -420,7 +420,7 @@ final class KeepAwakeActivityTests {
     }
 
     @Test func everyEyeSitsOnHalfPoints() {
-        for size in [EyesSize.compact, .card, .face] {
+        for size in [EyesSize.compact, .peek, .face] {
             let metrics = size.metrics
             let left = (metrics.box.width - 2 * metrics.eye.width - metrics.gap) / 2
             let bottom = (metrics.box.height - metrics.eye.height) / 2
@@ -429,9 +429,9 @@ final class KeepAwakeActivityTests {
                 #expect((edge * 2).rounded() == edge * 2, "\(size): \(edge)")
             }
         }
-        // The eyes that fly from beside the notch to Home or the tab, scaled by height, land on the eyes there.
+        // Both larger pairs keep the compact eyes' proportions.
         let compact = EyesSize.compact.metrics
-        for size in [EyesSize.card, .face] {
+        for size in [EyesSize.peek, .face] {
             let metrics = size.metrics, scale = metrics.box.height / compact.box.height
             #expect(abs(compact.eye.width * scale - metrics.eye.width) <= 0.5, "\(size)")
             #expect(abs(compact.eye.height * scale - metrics.eye.height) <= 0.5, "\(size)")
@@ -529,11 +529,11 @@ private func views<Found: NSView>(_ kind: Found.Type, in view: NSView) -> [Found
     }
 }
 
-/// A pair of eyes as its card on Home shows them, keeping its own beat.
+/// A pair of peek-sized eyes with a test beat.
 @MainActor
 private func makeEyes(isOpen: Bool, opensAsItAppears: Bool = false, beat: KeepAwakeBeat = KeepAwakeBeat(gap: { 3_600 }))
     -> EyesView {
-    EyesView(metrics: EyesSize.card.metrics, tint: .cyan, lidColor: .white, isOpen: isOpen,
+    EyesView(metrics: EyesSize.peek.metrics, tint: .cyan, lidColor: .white, isOpen: isOpen,
              opensAsItAppears: opensAsItAppears, beat: beat)
 }
 

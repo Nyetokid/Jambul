@@ -23,7 +23,7 @@ final class CommandActivityTests {
         commands.receive(connection, line, at: start + seconds)
     }
 
-    @Test func theFirstCommandAddsOneTabWithoutTakingOver() async throws {
+    @Test func homeOpensCommandsWithoutAddingATabOrRememberingThePage() async throws {
         center.register(HomeActivity(activities: center))
         let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33),
                                 activities: center, presentation: .expanded)
@@ -31,15 +31,133 @@ final class CommandActivityTests {
         try send(.start(id: first, title: "Build"), from: first)
         try await waitUntil { model.liveActivities.map(\.id) == ["commands"] }
         #expect(model.selectedTab == "home")
-        #expect(model.tabs.map(\.id) == ["home", "commands"])
-        model.selectTab("commands")
+        #expect(model.tabs.map(\.id) == ["home"])
+        #expect(model.peek == nil && model.commandPage == nil)
+        model.selectFromHome(commands.id)
+        #expect(model.commandPage === commands && model.selectedTab == nil)
+        #expect(!model.acceptsPress(clickCount: 2))
         try send(.finish(status: 0), from: first)
         try await waitUntil { model.liveActivities.isEmpty }
-        #expect(model.selectedTab == "commands")
+        #expect(model.presentation == .expanded && model.commandPage === commands)
         #expect(commands.lastResult?.subtitle == "Build")
+        model.clicked()
+        #expect(model.commandPage == nil && model.peek?.isCommandArrival == true)
+        model.clicked()
+        model.selectFromHome(commands.id)
+        #expect(model.selectedTab == "home" && model.commandPage == nil)
         try send(.start(id: second, title: "Tests"), from: second)
-        #expect(model.tabs.count == 2)
+        #expect(model.tabs.count == 1)
         #expect(commands.lastResult == nil)
+    }
+
+    @Test func theDepartureOpensDetailsButDoesNotReplaceTheLastTab() async throws {
+        center.register(HomeActivity(activities: center))
+        center.register(TabbedTestActivity(id: "other"))
+        let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33),
+                                activities: center, presentation: .expanded)
+        model.selectTab("other")
+        model.clicked()
+        try send(.start(id: first, title: "Build"), from: first)
+        try await waitUntil { model.presentation == .peek }
+        #expect(model.peek?.isCommandDeparture == true)
+        model.clicked()
+        #expect(model.commandPage === commands)
+        model.clicked()
+        #expect(model.presentation == .compact)
+        model.clicked()
+        #expect(model.selectedTab == "other" && model.commandPage == nil)
+        model.selectTab("home")
+        model.selectFromHome(commands.id)
+        model.selectTab("home")
+        #expect(model.selectedTab == "home" && model.commandPage == nil)
+    }
+
+    @Test(arguments: [-100, 0, 100])
+    func hoverOnlyOpensTheCommandInTheSlotUnderThePointer(x: Int) async throws {
+        center.register(HomeActivity(activities: center))
+        let timer = TabbedTestActivity(id: "timer", isLive: true, priority: .high)
+        center.register(timer)
+        try send(.start(id: first, title: "Build"), from: first)
+        let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33),
+                                activities: center)
+        model.pointerOffsetFromCamera = { CGFloat(x) }
+        model.hoverIntent = .zero
+        model.pointer(.island, isInside: true)
+        try await waitUntil { model.presentation == .expanded }
+        #expect((model.commandPage === commands) == (x < 0))
+        model.pointer(.island, isInside: false)
+        try await waitUntil { model.presentation == .compact }
+        timer.isLive = false
+        try await waitUntil { model.liveActivities.count == 1 }
+        model.pointer(.island, isInside: true)
+        try await waitUntil { model.presentation == .expanded }
+        #expect((model.commandPage === commands) == (x != 0))
+        #expect(model.tabs.count == 2)
+    }
+
+    @Test func activatingTheIndicatorDoesNotNeedAPointerOrStealAnotherPeek() throws {
+        center.register(HomeActivity(activities: center))
+        try send(.start(id: first, title: "Build"), from: first)
+        let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33),
+                                activities: center)
+        model.openCommandPage()
+        #expect(model.presentation == .expanded && model.commandPage === commands)
+        model.clicked()
+        model.show(Peek(symbol: "battery.0percent", tint: .red, title: "Battery", mustBeSeen: true))
+        model.openCommandPage()
+        #expect(model.presentation == .peek && model.commandPage == nil)
+    }
+
+    @Test func aCommandFinishingDuringHoverOpensOnItsResult() async throws {
+        center.register(HomeActivity(activities: center))
+        let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33),
+                                activities: center)
+        try send(.start(id: first, title: "Build"), from: first)
+        try await waitUntil { model.peek?.isCommandDeparture == true }
+        model.pointer(.island, isInside: true)
+        try send(.finish(status: 0), from: first)
+        try await waitUntil { model.presentation == .expanded }
+        #expect(model.commandPage?.lastResult?.subtitle == "Build")
+    }
+
+    @Test func takingOverTheTimersSlotDuringHoverDoesNotTakeOverThePage() async throws {
+        center.register(HomeActivity(activities: center))
+        let timer = TabbedTestActivity(id: "timer", isLive: true, priority: .high)
+        center.register(timer)
+        try send(.start(id: first, title: "Build"), from: first)
+        let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33),
+                                activities: center)
+        model.pointerOffsetFromCamera = { 100 }
+        model.pointer(.island, isInside: true)
+        timer.isLive = false
+        try await waitUntil { model.presentation == .expanded }
+        #expect(model.selectedTab == "home" && model.commandPage == nil)
+    }
+
+    @Test func aDepartureNeverInterruptsOrQueuesBehindOtherNews() async throws {
+        let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 179, height: 32), compactHeight: 33),
+                                activities: center)
+        let warning = Peek(symbol: "battery.0percent", tint: .red, title: "Battery", mustBeSeen: true)
+        model.show(warning)
+        try send(.start(id: first, title: "Build"), from: first)
+        try await waitUntil { model.liveActivities.count == 1 }
+        #expect(model.peek?.id == warning.id)
+        model.clicked()
+        model.clicked()
+        #expect(model.presentation == .compact)
+    }
+
+    @Test func anOldMenuCannotDismissALaterFailureWithTheSameRunID() throws {
+        let menu = CommandProblemMenu()
+        try send(.start(id: first, title: "Build"), from: first)
+        commands.receive(first, nil)
+        menu.update(commands)
+        let stale = try #require(menu.item.submenu)
+        commands.dismissProblem(id: try #require(commands.problems.first?.id))
+        try send(.start(id: first, title: "Retry"), from: first)
+        try send(.finish(status: 2), from: first)
+        stale.performActionForItem(at: stale.numberOfItems - 1)
+        #expect(commands.problems.map(\.name) == ["Retry"])
     }
 
     @Test(arguments: [true, false])
@@ -88,10 +206,15 @@ final class CommandActivityTests {
         #expect(commands.lastResult?.subtitle == "Tests")
         #expect(commands.problems.first?.name == "Compile")
         #expect(commands.problems.first?.status == 3)
-        #expect(commands.tabTint == .orange)
-        commands.dismissProblem()
+        let menu = CommandProblemMenu()
+        menu.update(commands)
+        #expect(!menu.item.isHidden)
+        let submenu = try #require(menu.item.submenu)
+        #expect(submenu.items.last?.title == "Exit 3 · Compile")
+        submenu.performActionForItem(at: submenu.numberOfItems - 1)
+        menu.update(commands)
         #expect(commands.problems.isEmpty)
-        #expect(commands.tabTint == nil)
+        #expect(menu.item.isHidden && menu.item.submenu == nil)
     }
 
     @Test func aDisconnectNeverHidesAnExitCodeAndProblemsCanBeDismissedInOrder() throws {
@@ -102,9 +225,9 @@ final class CommandActivityTests {
         #expect(peeks.map(\.title) == ["1 failed · 1 disconnected"])
         #expect(peeks.first?.subtitle == "Tests · Exit 2")
         #expect(commands.problems.map(\.name) == ["Export", "Tests"])
-        commands.dismissProblem()
+        commands.dismissProblem(id: try #require(commands.problems.first?.id))
         #expect(commands.problems.first?.reason == "Exit 2")
-        commands.dismissProblem()
+        commands.dismissProblem(id: try #require(commands.problems.first?.id))
         #expect(commands.problems.isEmpty)
     }
 
@@ -116,10 +239,10 @@ final class CommandActivityTests {
         try send(.finish(status: 7), from: second)
         #expect(commands.problems.first?.name == "Build")
         #expect(commands.resultSubtitle == "Tests")
-        commands.dismissProblem()
+        commands.dismissProblem(id: try #require(commands.problems.first?.id))
         #expect(commands.problems.first?.name == "Tests")
         #expect(commands.resultSubtitle == nil)
-        commands.dismissProblem()
+        commands.dismissProblem(id: try #require(commands.problems.first?.id))
         #expect(commands.resultSubtitle == "Tests")
     }
 
@@ -385,7 +508,37 @@ final class CommandActivityTests {
         }
     }
 
-    @Test func theCommandFitsBesideTheNotchAndOnItsTab() throws {
+    @Test func onlyReportedProgressMovesTheTrainAcrossTheBridge() throws {
+        try send(.start(id: first, title: "Export"), from: first)
+        try send(.start(id: second, title: "Build"), from: second)
+        let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+        func trainPosition() throws -> Int? {
+            let view = commands.page.frame(width: width, height: 100).background(.black)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            // Look for the train's orange stripe just above the tracks.
+            return (Int(width * 1.2)..<bitmap.pixelsWide).first { x in
+                guard let c = bitmap.colorAt(x: x, y: 124)?.usingColorSpace(.sRGB) else { return false }
+                return c.redComponent > 0.9 && c.greenComponent < 0.6 && c.blueComponent < 0.4
+            }
+        }
+        #expect(try trainPosition() == nil)
+        try send(.progress(id: first, percent: 0), from: reporter)
+        let start = try #require(try trainPosition())
+        try send(.progress(id: first, percent: 50), from: reporter)
+        let middle = try #require(try trainPosition())
+        try send(.progress(id: first, percent: 100), from: reporter)
+        let end = try #require(try trainPosition())
+        #expect(start < middle && middle < end)
+        #expect(abs(2 * middle - start - end) <= 2)
+        commands.next()
+        #expect(try trainPosition() == nil)
+        commands.next()
+        #expect(try trainPosition() == end)
+    }
+
+    @Test func theCommandFitsBesideTheNotchAndOnItsPage() throws {
         try send(.start(id: first, title: String(repeating: "W", count: 160)), from: first)
         try send(.start(id: second, title: "Test"), from: second)
         try send(.progress(id: first, percent: 100), from: reporter)
@@ -394,7 +547,7 @@ final class CommandActivityTests {
         let compact = NSHostingView(rootView: commands.compactTrailing).fittingSize
         #expect(compact.width <= commands.compactSlotWidth)
         let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
-        let size = NSHostingView(rootView: commands.tab.frame(width: width)).fittingSize
+        let size = NSHostingView(rootView: commands.page.frame(width: width)).fittingSize
         #expect(size.height <= 100)
     }
 }

@@ -75,6 +75,44 @@ struct TimerActivityTests {
         #expect(timer.remaining(at: clock.now) == 300)
     }
 
+    @Test func longerPreviewsLiftTheBalloonHigherButLeaveRoomForTakeoff() {
+        let lifts = TimerActivity.presets.map { TimerActivity.previewLift($0) }
+        #expect(TimerActivity.previewLift(nil) == 0)
+        #expect(zip(lifts, lifts.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(lifts.allSatisfy { $0 > 0 && $0 < 38 })
+    }
+
+    @Test func theBalloonDescendsWithTheCountdownAndRisesWhenExtended() throws {
+        let timer = TimerActivity(activities: activities, now: { [clock] in clock.now }, keepsMacAwake: false)
+        defer { timer.stop() }
+        func topOfBalloon() throws -> Int {
+            let width = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
+            let renderer = ImageRenderer(content: timer.tab.frame(width: width, height: 100).background(.black))
+            renderer.scale = 2
+            let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            // The first orange pixel above the valley, through the middle of the balloon.
+            let x = bitmap.pixelsWide - 114
+            return try #require((0..<bitmap.pixelsHigh).first { y in
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                return color.redComponent > 0.9 && color.blueComponent < 0.55
+            })
+        }
+        let ground = try topOfBalloon()
+        timer.start(.seconds(60))
+        timer.pause()
+        let high = try topOfBalloon()
+        timer.resume()
+        clock.advance(by: 30)
+        timer.pause()
+        let halfway = try topOfBalloon()
+        #expect(high < halfway && halfway < ground)
+        #expect(abs(2 * halfway - high - ground) <= 2)
+        clock.advance(by: 90)
+        #expect(try topOfBalloon() == halfway)
+        timer.addMinute()
+        #expect(try topOfBalloon() < halfway)
+    }
+
     /// Half of a five-minute timer fills half the edge, not half of five minutes on the hour dial.
     @Test func theTimerEdgeMeasuresTheWholeCountdown() throws {
         let timer = TimerActivity(activities: activities, now: { [clock] in clock.now }, keepsMacAwake: false)

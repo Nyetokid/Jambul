@@ -18,7 +18,7 @@ protocol BeatFollower: AnyObject {
 }
 
 /// The beat Keep Awake's eyes move on: one wait at a time, a little different each, and every pair on screen makes the
-/// same move as it ends. The eyes beside the notch, on Home and on the tab then move as one, and Jambul wakes once per
+/// same move as it ends. The eyes beside the notch and on the tab move as one, and Jambul wakes once per
 /// beat however many show. Nothing runs while none moves.
 @MainActor
 final class KeepAwakeBeat {

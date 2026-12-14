@@ -42,7 +42,7 @@ struct SessionGlyphFlight {
 /// can see the island, until someone can, and never gives way to another activity's peek: those wait their turn.
 ///
 /// The open island shows one activity's tab at a time. It first opens on the first tab, Home, and from then on on the
-/// tab it showed last. Only a click changes the tab, on another tab or on a card on Home; activities starting, running
+/// tab it showed last. Only a click changes the tab, on another tab or the shortcut on Home; activities starting, running
 /// or ending leave it where it is.
 @MainActor
 @Observable
@@ -58,8 +58,11 @@ final class IslandModel {
     private(set) var compactTurnHolder: String?
     /// How many turns have been taken, for tests.
     @ObservationIgnored private(set) var compactTurn = 0
-    /// The activity whose tab the open island shows.
-    private(set) var selectedTab: String?
+    /// The command page leaves the last tab alone, but that tab isn't visible while the page is up.
+    private var lastTab: String?
+    private(set) var commandPage: CommandActivity?
+    var selectedTab: String? { commandPage == nil ? lastTab : nil }
+    @ObservationIgnored var pointerOffsetFromCamera: @MainActor () -> CGFloat = { 0 }
     /// The side the shown tab's content came in from: the side its tab lies on, seen from the tab before it.
     private(set) var tabArrivesFrom = HorizontalEdge.trailing
     /// Whether a full-screen app has the screen, hiding the menu bar and its clock. The open island shows the time then.
@@ -108,7 +111,7 @@ final class IslandModel {
         didSet { updateVisibility() }
     }
     /// Whether peeks may bring Si Jambul (`Peek.mascot`): the owner's setting.
-    @ObservationIgnored var showsMascot = true
+    var showsMascot = true
     /// Whether Reduce Motion is on, asked as each peek shows. The bird is all motion, so the plain peek shows then.
     @ObservationIgnored var reducesMotion: @MainActor () -> Bool = {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -150,6 +153,7 @@ final class IslandModel {
     /// Set when the open island's content changes, until the next fresh click. The rest of a double click begun before
     /// was aimed at what was there before, like the second click on "25 min" landing on the timer that replaced it.
     @ObservationIgnored private var pressesAimAtOldContent = false
+    @ObservationIgnored private var pressedIssue: UUID?
     /// Peeks waiting for their turn: the ones the owner must see first, the rest in the order they came.
     @ObservationIgnored private var waiting: [WaitingPeek] = []
     /// When the peek showing now is due to close, for lining up the next one behind it.
@@ -171,7 +175,7 @@ final class IslandModel {
         self.liveActivities = live
         self.peek = peek
         self.presentation = presentation ?? (live.isEmpty ? .idle : .compact)
-        if self.presentation == .expanded { selectedTab = tabOnOpening }
+        if self.presentation == .expanded { lastTab = tabOnOpening }
         activities.onLiveActivityChange = { [weak self] in self?.liveActivityDidChange() }
         activities.onPeek = { [weak self] in self?.show($0) }
         activities.onWithdrawPeeks = { [weak self] in self?.withdrawPeeks(from: $0, topic: $1) }
@@ -203,6 +207,8 @@ final class IslandModel {
         compactTurn += 1
         withAnimation(Motion.tabStateChange) { compactTurnHolder = others[(current + 1) % others.count] }
     }
+
+    var currentCommand: CommandActivity.Run? { center.commands?.current }
 
     /// The activities with a tab in the open island, in the order they were registered.
     var tabs: [any IslandActivity] { center.activities.filter(\.hasTab) }
@@ -236,9 +242,20 @@ final class IslandModel {
                      showsClock: presentation == .expanded && isFullScreen)
     }
 
-    /// Shows another activity's tab in the open island, from a click on its tab or on its card on Home. The island
+    /// Home also offers a running command that doesn't currently have a turn beside the notch.
+    func selectFromHome(_ id: String) {
+        guard id == CommandActivity.source else {
+            selectTab(id, replacingWhatWasClicked: true)
+            return
+        }
+        guard presentation == .expanded, let commands = center.commands, commands.isLive else { return }
+        pressesAimAtOldContent = true
+        withAnimation(Motion.tabChange) { commandPage = commands }
+    }
+
+    /// Shows another activity's tab in the open island, from a click on its tab or Home's shortcut. The island
     /// opens on it from then on, until another is chosen.
-    /// - Parameter replacingWhatWasClicked: The click came from the content below the notch, like a card on Home, which
+    /// - Parameter replacingWhatWasClicked: The click came from the content below the notch, like Home's shortcut, which
     ///   the tab now replaces under the pointer. The rest of a double click begun there would land on the tab, so it is
     ///   ignored, as when a control gives way to another (`acceptsPress`). A tab's own button stays where it is.
     func selectTab(_ id: String, replacingWhatWasClicked: Bool = false) {
@@ -250,7 +267,8 @@ final class IslandModel {
         if replacingWhatWasClicked { pressesAimAtOldContent = true }
         withAnimation(Motion.tabChange) {
             tabArrivesFrom = next > current ? .trailing : .leading
-            selectedTab = id
+            commandPage = nil
+            lastTab = id
         }
         clearVisibleTabNews()
     }
@@ -278,8 +296,11 @@ final class IslandModel {
     func acceptsPress(clickCount: Int) -> Bool {
         guard clickCount > 1 else {
             pressesAimAtOldContent = false
+            pressedIssue = commandPage?.problems.first?.id
             return true
         }
+        // Dismiss can replace a row without changing which activities are live.
+        if let commandPage, commandPage.problems.first?.id != pressedIssue { pressesAimAtOldContent = true }
         if pressesAimAtOldContent {
             Logger.island.notice("press ignored: the rest of a double click on content that has changed")
         }
@@ -300,8 +321,17 @@ final class IslandModel {
             }
         } else {
             hoverHeldOff = false
-            present(.expanded)
+            present(.expanded, page: commandAtPointer())
         }
+    }
+
+    /// VoiceOver can activate an indicator without moving the physical pointer over its slot.
+    func openCommandPage() {
+        guard presentation == .compact || presentation == .lifted || (presentation == .peek && peek?.isCommandDeparture == true),
+              let commands = center.commands, commands.isLive else { return }
+        cancelPendingTransitions()
+        hoverHeldOff = false
+        present(.expanded, page: commands)
     }
 
     /// Forgets the pointer and settles the island at rest, for when its windows go away. A peek the owner must see,
@@ -327,7 +357,7 @@ final class IslandModel {
         if presentation == .expanded, peek.priority == .request, sessionRequestIsVisible(peek) { return }
         if presentation == .peek, let showing = self.peek, !showing.isSameNews(as: peek),
            showing.mustBeSeen || showing.mascotIntro != nil && showing.mascot == peek.mascot
-            || (!peek.mustBeSeen && (peek.expiresAt != nil || showing.expiresAt != nil)) {
+            || (!showing.isCommandDeparture && !peek.mustBeSeen && (peek.expiresAt != nil || showing.expiresAt != nil)) {
             // Never cut short a peek the owner must see: this one follows it. Nor a bird for news of the same kind, like
             // a second session finishing as the first one's peek shows: within its ten minutes the newer one would come
             // without the bird, taking it away mid-peek. A reminder and other news arriving together on unlock
@@ -490,13 +520,14 @@ final class IslandModel {
     }
 
     /// Shows `peek` from whatever the island shows now, and closes it after its duration.
-    private func presentPeek(_ peek: Peek) {
+    private func presentPeek(_ peek: Peek, alongside changes: () -> Void = {}) {
         // Only a pending close gives way; a hover in progress still opens the island.
         collapseTask?.cancel()
         peekTask?.cancel()
         let sent = peek
         let peek = withMascotIfItMayShow(peek)
         present(.peek) {
+            changes()
             self.peek = peek
             self.peekAsSent = sent
             self.mascotPhase = .playing
@@ -605,8 +636,22 @@ final class IslandModel {
     /// pull it anywhere: it already shows beside the notch, and its symbol among the tabs keeps its color.
     private var tabOnOpening: String? {
         let tabs = self.tabs
-        if let selectedTab, tabs.contains(where: { $0.id == selectedTab }) { return selectedTab }
+        if let lastTab, tabs.contains(where: { $0.id == lastTab }) { return lastTab }
         return tabs.first?.id
+    }
+
+    /// Read the slots when the hover begins, before an activity can give its place to another.
+    private func commandAtPointer() -> CommandActivity? {
+        guard let commands = center.commands, commands.isLive else { return nil }
+        if presentation == .peek {
+            return peek?.isCommandDeparture == true && !pointerRegions.contains(.notch) ? commands : nil
+        }
+        guard presentation == .compact || presentation == .lifted else { return nil }
+        let x = pointerOffsetFromCamera()
+        let half = notch.size.width / 2
+        if x < -half, compactActivities.last is CommandActivity { return commands }
+        if x >= half, compactActivities.first is CommandActivity { return commands }
+        return nil
     }
 
     private func pointerArrived() {
@@ -661,6 +706,12 @@ final class IslandModel {
     private func liveActivityDidChange() {
         let live = center.liveActivities
         guard live.map(\.id) != liveActivities.map(\.id) else { return }
+        // A departure is only useful now. Never queue it behind news or take over an open island.
+        if isResting, !liveActivities.contains(where: { $0 is CommandActivity }),
+           let departure = center.commands?.departure, peeksCanShow, waiting.isEmpty {
+            presentPeek(departure) { self.liveActivities = live }
+            return
+        }
         let next: IslandPresentation = isResting ? (live.isEmpty ? .idle : .compact) : presentation
         if next == .expanded { pressesAimAtOldContent = true }
         // A pointer resting on the lifted island or a peek keeps the old activity's room, so the island doesn't narrow
@@ -676,13 +727,14 @@ final class IslandModel {
 
     private func scheduleExpand() {
         let intent = hoverIntent
+        let page = commandAtPointer()
         expandTask = Task { [weak self] in
             try? await Task.sleep(for: intent, tolerance: Motion.timerTolerance)
             guard !Task.isCancelled, let self else { return }
             expandTask = nil
             // A close still pending would otherwise fold the island under the pointer.
             collapseTask?.cancel()
-            present(.expanded)
+            present(.expanded, page: page)
         }
     }
 
@@ -696,7 +748,7 @@ final class IslandModel {
         collapseTask?.cancel()
     }
 
-    private func present(_ next: IslandPresentation, alongside changes: () -> Void = {}) {
+    private func present(_ next: IslandPresentation, page: CommandActivity? = nil, alongside changes: () -> Void = {}) {
         // The island window stops tracking the pointer once idle, so it can't report leaving.
         if next == .idle { pointerRegions.remove(.island) }
         // Back at rest, nothing holds off hover any more; the pointer leaving clears it too (`pointerLeft`).
@@ -727,8 +779,10 @@ final class IslandModel {
             // Opening on the tab it showed last, or the first time on the first.
             if opening {
                 sessionGlyphFlight = sessionFlight
-                selectedTab = tabOnOpening
+                lastTab = tabOnOpening
+                commandPage = page
             } else if next != .expanded {
+                commandPage = nil
                 sessionGlyphFlight = nil
             }
             presentation = next
@@ -797,7 +851,7 @@ extension IslandModel {
             prayer.configure(settings)
             guard hadTab != prayer.hasTab else { return }
             if presentation == .expanded { pressesAimAtOldContent = true }
-            if selectedTab == prayer.id, !prayer.hasTab { selectedTab = tabs.first?.id }
+            if lastTab == prayer.id, !prayer.hasTab { lastTab = tabs.first?.id }
         }
         prayer.configure(preferences.prayer.settings)
         return prayer

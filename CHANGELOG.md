@@ -7,22 +7,30 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 ### Added
 - Choose an Indonesian city or regency in Settings → Prayer for local prayer times, countdowns and optional fasting reminders.
 - Follow terminal commands with `jambul run`, see progress and results in the island, and keep the display on until monitored commands finish.
-- Commands finishing together share a summary, and failures stay in Live Activities until dismissed.
+- Hover over a running command beside the notch to open its controls without losing your last tab.
+- Commands finishing together share a summary, and failures stay in the menu bar’s Command Issues list until dismissed.
 - The CLI warns when a command is outside the 32-command limit and supports `--version` and `--help`.
 
 ### Changed
 - The island stays black, with glass buttons, a glass highlight on the selected tab and a brief glint along the bottom as it opens.
-- Home cards are easier to read when idle, and the tab highlight fades across the camera instead of sliding behind it.
-- A thin orange line along the bottom of the Timer tab shows how much of the countdown is left.
+- Home now shows Si Jambul on a fence, the date, battery charge and a shortcut to a waiting session or running command.
+- The island releases its landscape images when you leave a tab.
+- The tab highlight fades across the camera instead of sliding behind it.
+- The sleeping moon in Keep Awake turns into the sun when you turn it on.
+- The sky above the mosque follows your city’s prayer schedule.
+- A sailboat in Usage rises with the fullest limit on each subscription.
+- A tower in Sessions lights up when a project needs your answer.
+- System shows a volcano when the Mac runs hot, with meters for memory, CPU and disk use.
+- A train crosses a bridge as a command reports progress, with a station for commands that don’t report a percentage.
+- A hot air balloon descends over the mountains as the timer counts down, with a thin orange line showing the time left.
 - Si Jambul comes with every peek now, with a move for each kind of news and three that take turns when a session finishes; each kind brings it at most once in ten minutes.
 - Charging, on battery and fully charged peeks stay half a second longer, so the bird has time to come up.
 
 ### Fixed
 - Long project names leave the session status visible, and the page controls stay in place on a short last page.
-- Long Keep Awake times and session counts fit on Home even with five cards.
 - Usage shows whole percentages accurately, leaves empty bars empty and keeps longer window labels on one line.
 - Claude’s working ring no longer shifts the text beside it.
-- A usage limit at 100% keeps its percent sign on the same line in the Usage tab, and reads in full on Home beside a coding session's card.
+- A usage limit at 100% keeps its percent sign on the same line in the Usage tab.
 
 ## [0.10.0] - 2026-12-09
 Si Jambul, a crested bird in 3D, comes to four peeks, and Jambul's code is now under the GPL.

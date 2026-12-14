@@ -22,8 +22,7 @@ final class KeepAwakeActivity: IslandActivity {
     var isLive: Bool { since != nil }
     var tint: Color { .cyan }
     var tabSymbol: String { "eyes.inverse" }
-    var homeCardIsQuiet: Bool { !isOn }
-    /// The eyes, which its tab and its card on Home show too.
+    /// The eyes that travel to the moon or sun on its tab.
     var compactGlyph: String? { "keepAwake.eyes" }
 
     /// When it was turned on; nil while off.
@@ -216,13 +215,6 @@ final class KeepAwakeActivity: IslandActivity {
         let hours = minutes / 60
         if hours < 10 { return elapsed(seconds, compact: true) }
         return hours < 100 ? "\(hours)h" : "\(hours / 24)d"
-    }
-
-    /// Home keeps the minutes even with two or three digits of hours: "13h05" fits where "13h 05m" would not.
-    static func onFor(since: Date, at date: Date) -> String {
-        let seconds = date.timeIntervalSince(since)
-        guard seconds >= 60 else { return String(localized: "On") }
-        return elapsed(seconds, compact: seconds >= 10 * 3_600)
     }
 
     /// How long it has been on, like "12m", "1h 05m" or, in less room, "1h05".

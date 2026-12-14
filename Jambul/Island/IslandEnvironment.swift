@@ -5,9 +5,13 @@ extension EnvironmentValues {
     /// is false: a countdown kept redrawing every second behind the hidden island (measured: 0.4% CPU).
     @Entry var islandIsVisible = true
 
-    /// Shows another tab of the open island from a click on what a tab shows, like a card on Home opening its
-    /// activity's tab. The tab replaces what was clicked, so the rest of a double click begun there is ignored.
+    /// Home follows the mascot setting without starting a video player.
+    @Entry var showsHomeMascot = true
+
+    /// Opens the activity named in Home's status line. The tab replaces what was clicked, so the rest of a double click begun there is ignored.
     @Entry var selectIslandTab = SelectTabAction { _ in }
+    /// Lets VoiceOver open a live command from either compact slot without a pointer location.
+    @Entry var commandPageHost: IslandModel?
 
     /// Where the island's glyphs are matched up, so the one left of the notch can travel to its place in the open
     /// island (`islandGlyph`). Nil outside the island, as in Settings and where a view is drawn alone.
@@ -81,7 +85,7 @@ struct IslandGlyphFlyer: View {
     }
 }
 
-/// Shows the tab of the activity with this id, called like a function: `selectIslandTab("timer")`.
+/// Opens a tab or the temporary command page from Home.
 struct SelectTabAction {
     let action: @MainActor (String) -> Void
 

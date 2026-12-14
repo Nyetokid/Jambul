@@ -22,35 +22,9 @@ extension TimerActivity {
         .opacity(shown.isPaused ? Self.pausedOpacity : 1)
     }
 
-    /// The dial on the left, where it sits beside the notch; the quick starts while idle, and the countdown and its
-    /// controls once started.
+    /// Quick starts or the countdown, with the balloon behind them.
     var tab: some View {
         TimerTab(timer: self)
-    }
-
-    /// Its card on Home: the small dial and the time left in its color, ticking like the countdown beside the notch, or
-    /// an empty dial and "Off".
-    var homeCard: some View {
-        HomeCardContent(state.isPaused ? Text("Paused") : Text("Timer")) {
-            TimerTicks(timer: self) { remaining in
-                TimerMiniDial(fraction: self.state == .idle ? 0 : Self.dialFraction(remaining),
-                              isOn: self.state != .idle)
-                    .frame(width: HomeCardStyle.glyphHeight, height: HomeCardStyle.glyphHeight)
-            }
-            .opacity(state.isPaused ? Self.pausedOpacity : 1)
-            .islandGlyph(compactGlyph)
-        } value: {
-            if state == .idle {
-                Text("Off")
-                    .foregroundStyle(HomeCardStyle.offColor)
-            } else {
-                TimerTicks(timer: self) { remaining in
-                    Text(Self.format(remaining))
-                }
-                .foregroundStyle(tint)
-                .opacity(state.isPaused ? Self.pausedOpacity : 1)
-            }
-        }
     }
 
     /// How much of the dial the slice covers with `remaining` seconds left: the minutes of an hour, as on a kitchen
@@ -114,50 +88,50 @@ extension TimerActivity {
     }
 }
 
-/// The timer's tab: the dial, then what to start or the countdown. The dial stays one view throughout, so its slice
-/// winds from a quick start under the pointer into the countdown, and back to empty as the countdown stops.
+/// A preview lifts the balloon partway. Takeoff and landing use the full height, even on a one-minute timer.
 private struct TimerTab: View {
     let timer: TimerActivity
-    /// The quick start under the pointer, shown on the dial and below the name before a click.
     @State private var preview: Duration?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isIdle = timer.state == .idle
         TimerTicks(timer: timer) { remaining in
-            HStack(spacing: 16) {
-                TimerDial(fraction: isIdle ? TimerActivity.dialFraction(preview.map { $0 / .seconds(1) } ?? 0)
-                                           : TimerActivity.dialFraction(remaining),
-                          glyph: timer.compactGlyph)
-                    // Wind on a change of length, never on a tick.
-                    .animation(Motion.dialWind, value: preview)
-                    .animation(Motion.dialWind, value: timer.shown.total)
-                    .animation(Motion.dialWind, value: isIdle)
-                    .opacity(!isIdle && timer.shown.isPaused ? TimerActivity.pausedOpacity : 1)
-                ZStack(alignment: .leading) {
-                    if isIdle {
-                        TimerStarts(timer: timer, preview: $preview)
-                            .transition(Motion.contentTransition)
-                    } else {
-                        TimerCountdown(timer: timer, remaining: remaining)
-                            .transition(Motion.contentTransition)
-                    }
+            let fraction = TimerActivity.flightFraction(remaining: remaining, total: timer.state.total)
+            ZStack(alignment: .leading) {
+                if isIdle {
+                    TimerStarts(timer: timer, preview: $preview)
+                        .transition(Motion.contentTransition)
+                } else {
+                    TimerCountdown(timer: timer, remaining: remaining)
+                        .transition(Motion.contentTransition)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .animation(Motion.tabStateChange, value: isIdle)
             }
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .animation(Motion.tabStateChange, value: isIdle)
+            .tabLandscape {
+                TabImage(.timerValley)
+                    .overlay(alignment: .topLeading) {
+                        let lift = isIdle ? TimerActivity.previewLift(preview) : 38 * fraction
+                        TabImage(.timerBalloon)
+                            .islandGlyph(timer.compactGlyph)
+                            .offset(x: 225, y: 50 - lift)
+                            .animation(reduceMotion ? nil : Motion.landscapeLift, value: preview)
+                            .animation(reduceMotion ? nil : Motion.landscapeLift, value: timer.state.total)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             .overlay(alignment: .bottom) {
                 if !isIdle, timer.shown.total > 0 {
-                    // The dial measures an hour. The edge measures this countdown, added minutes included.
-                    TimerEdge(fraction: min(remaining / timer.shown.total, 1))
+                    TimerEdge(fraction: fraction)
                         .opacity(timer.shown.isPaused ? TimerActivity.pausedOpacity : 1)
                         .offset(y: IslandLayout.expandedContentBottomInset - 2)
                 }
             }
         }
         .foregroundStyle(.white)
-        // A quick start the pointer crossed as the countdown took the buttons' place would otherwise wind the dial to
-        // it once the countdown stops.
+        // Don't bring back a preview from a button the pointer crossed as the countdown started.
         .onChange(of: isIdle) { preview = nil }
     }
 }
@@ -179,8 +153,7 @@ private struct TimerEdge: View {
     }
 }
 
-/// The quick starts: round buttons as on Apple Watch, the one under the pointer shown on the dial with when it would
-/// end, before a click starts it. The last length started is ringed.
+/// Hover previews the finish time. A ring marks the last length started.
 private struct TimerStarts: View {
     let timer: TimerActivity
     @Binding var preview: Duration?
@@ -188,7 +161,7 @@ private struct TimerStarts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(preview.map { TimerActivity.lengthTitle($0) } ?? String(localized: "Timer"))
-                .font(IslandLayout.tabTitleFont)
+                .font(.system(size: 20, weight: .semibold))
             Group {
                 if let preview {
                     // When it would end, kept right while the pointer rests on it across a minute.
@@ -216,7 +189,7 @@ private struct TimerStarts: View {
                 }
             }
             // The preview clears only as the pointer leaves the row, not in the gaps between buttons, where it would
-            // flicker back to "Pick a length" and the dial would start to unwind.
+            // flicker back to "Pick a length" and the balloon would dip.
             .contentShape(.rect)
             .onHover { if !$0 { preview = nil } }
             .padding(.top, 10)
@@ -244,7 +217,7 @@ private struct TimerChipLabel: View {
 /// A quick start, with a ring around the last length started.
 private struct TimerChipStyle: ButtonStyle {
     static let size: CGFloat = 34
-    static let spacing: CGFloat = 6
+    static let spacing: CGFloat = 4
 
     let isLast: Bool
 
@@ -265,11 +238,10 @@ private struct TimerCountdown: View {
     let remaining: TimeInterval
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(TimerActivity.format(remaining))
-                    .font(TimerActivity.showsHours(remaining) ? IslandLayout.tabLongCountdownFont
-                          : IslandLayout.tabCountdownFont)
+                    .font(IslandLayout.tabCountdownFont)
                     .monospacedDigit()
                     .fixedSize()
                 Text(TimerActivity.endLine(for: timer.shown))
@@ -278,7 +250,6 @@ private struct TimerCountdown: View {
                     .lineLimit(1)
             }
             .opacity(timer.shown.isPaused ? TimerActivity.pausedOpacity : 1)
-            Spacer(minLength: 0)
             TimerControls(timer: timer)
         }
     }
@@ -289,7 +260,7 @@ private struct TimerCountdown: View {
 /// just stopped keeps its time while it leaves.
 ///
 /// One `TimelineView` throughout, waiting a day between redraws while nothing counts, so what it draws stays one view
-/// as the countdown starts, pauses or stops, and can move between them on an animation, like the dial's slice.
+/// as the countdown starts, pauses or stops.
 ///
 /// Measured on the MacBook Air: about 1.3% CPU while running, and nothing while paused. The system's own timer text
 /// cost more, and rolling digits kept SwiftUI drawing at 60 fps, with memory growing, for as long as the timer ran.
@@ -319,48 +290,26 @@ struct TimerTicks<Content: View>: View {
     static var restingRedraw: TimeInterval { 86_400 }
 }
 
-/// The timer's dial on its tab: a faint orange face with a mark every five minutes, a longer one every quarter hour,
-/// and the slice of the hour that is left, shrinking back toward the top as on a kitchen timer.
-struct TimerDial: View {
-    var fraction: Double
-    /// The small dial beside the notch, which lands on the slice's circle as the island opens: its slice fills its own
-    /// circle, as this one's fills the slice's circle, so the two meet edge to edge.
-    var glyph: String?
-
-    var body: some View {
-        let size = IslandLayout.tabDialSize
-        ZStack {
-            Circle()
-                .fill(.orange.opacity(0.12))
-            TimerDialMarks()
-                .stroke(.white.opacity(0.34), style: StrokeStyle(lineWidth: 1.7, lineCap: .round))
-            TimerSlice(fraction: fraction)
-                .fill(.orange)
-                .frame(width: size * (1 - 2 * Self.sliceInset), height: size * (1 - 2 * Self.sliceInset))
-                .islandGlyph(glyph)
-            Circle()
-                .fill(.white)
-                .frame(width: size * Self.knob, height: size * Self.knob)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+extension TimerActivity {
+    /// Unlike the small hour dial, both the edge and the balloon measure this countdown, added minutes included.
+    static func flightFraction(remaining: TimeInterval, total: TimeInterval) -> Double {
+        total > 0 ? min(remaining / total, 1) : 0
     }
 
-    /// From the face's edge to the slice's, and the knob in the middle, as parts of the dial's size.
-    static let sliceInset: CGFloat = 0.125
-    static let knob: CGFloat = 0.1
+    static func previewLift(_ length: Duration?) -> CGFloat {
+        guard let length else { return 0 }
+        return 8 + 22 * dialFraction(length / .seconds(1))
+    }
 }
 
-/// The dial small, beside the notch and on Home: an orange disc with the slice of the hour that is left, or a dim disc
-/// while the timer is off.
+/// The dial beside the notch shows the slice of an hour left.
 struct TimerMiniDial: View {
     var fraction: Double
-    var isOn = true
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(isOn ? Color.orange.opacity(0.3) : Color.white.opacity(0.2))
+                .fill(.orange.opacity(0.3))
             TimerSlice(fraction: fraction)
                 .fill(.orange)
         }
@@ -395,23 +344,7 @@ struct TimerSlice: Shape {
     }
 }
 
-/// The dial's marks: twelve, one every five minutes, the four at the quarter hours longer.
-struct TimerDialMarks: Shape {
-    func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.midY), radius = min(rect.width, rect.height) / 2
-        var path = Path()
-        for mark in 0..<12 {
-            let angle = Double(mark) * .pi / 6 - .pi / 2
-            let inner = radius * (mark % 3 == 0 ? 0.8 : 0.86), outer = radius * 0.94
-            path.move(to: CGPoint(x: center.x + inner * cos(angle), y: center.y + inner * sin(angle)))
-            path.addLine(to: CGPoint(x: center.x + outer * cos(angle), y: center.y + outer * sin(angle)))
-        }
-        return path
-    }
-}
-
-/// +1 minute, pause or resume, and cancel, beside the countdown on the timer's tab: round, as on the iPhone's Dynamic
-/// Island, with pause the one in the timer's color.
+/// +1 minute, pause or resume, and cancel below the countdown.
 struct TimerControls: View {
     let timer: TimerActivity
 

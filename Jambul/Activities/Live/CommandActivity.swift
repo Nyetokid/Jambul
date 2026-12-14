@@ -19,14 +19,15 @@ final class CommandActivity: IslandActivity {
         }
     }
 
-    let id = "commands"
+    nonisolated static let source = "commands"
+    let id = CommandActivity.source
     var title: String { String(localized: "Live Activities") }
     var tabSymbol: String { "terminal.fill" }
     var tint: Color { .mint }
     var isLive: Bool { !runs.isEmpty }
     var compactSlotWidth: CGFloat { 46 }
-    var compactLeadingWidth: CGFloat { 20 }
-    var compactGlyph: String? { "commands.terminal" }
+    var compactLeadingWidth: CGFloat { 24 }
+    var compactGlyph: String? { "commands.train" }
 
     private(set) var runs: [Run] = []
     private(set) var lastResult: Peek?
@@ -37,7 +38,11 @@ final class CommandActivity: IslandActivity {
         if let lastProblemID, lastProblemID == problems.first?.id { return nil }
         return lastResult?.subtitle
     }
-    var tabTint: Color? { !problems.isEmpty ? .orange : isLive ? tint : nil }
+    var departure: Peek? {
+        guard let current else { return nil }
+        return Peek(symbol: tabSymbol, tint: tint, title: current.title, subtitle: String(localized: "Running"),
+                    duration: .seconds(2), source: id, topic: "departure")
+    }
     @ObservationIgnored private var batch = Batch()
     @ObservationIgnored private var pending: Task<Void, Never>?
     private var selected: UUID?
@@ -65,7 +70,7 @@ final class CommandActivity: IslandActivity {
             guard let title = LiveEvent.title(title),
                   !runs.contains(where: { $0.id == id || $0.connection == connection }) else { return .rejected }
             guard runs.count < Self.limit else { return .full }
-            // Leave the usual six tabs alone until the first command. Its result stays on this tab until the next run.
+            // Register once for the compact slots and Home, without adding a tab.
             if runs.isEmpty, lastResult == nil { activities?.register(self) }
             lastResult = nil
             let run = Run(connection: connection, id: id, title: title, started: date)
@@ -97,7 +102,7 @@ final class CommandActivity: IslandActivity {
         let run = runs.remove(at: index)
         if selected == run.id { selected = nil }
         if status != 0 {
-            let problem = Problem(id: run.id, name: run.title, status: status)
+            let problem = Problem(name: run.title, status: status)
             if problems.count == Self.limit { problems.removeFirst() }
             problems.append(problem)
             if status == nil { batch.disconnected += 1 } else { batch.failed += 1 }
@@ -122,14 +127,15 @@ final class CommandActivity: IslandActivity {
     }
 
     struct Problem {
-        let id: UUID
+        // A menu can outlive the row it shows. A later run can even reuse the same run ID.
+        let id = UUID()
         let name: String
         let status: Int32?
         var reason: String { status.map { String(localized: "Exit \($0)") } ?? String(localized: "Disconnected") }
     }
 
-    func dismissProblem() {
-        if !problems.isEmpty { problems.removeFirst() }
+    func dismissProblem(id: UUID) {
+        problems.removeAll { $0.id == id }
     }
 
     private struct Batch {

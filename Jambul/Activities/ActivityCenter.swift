@@ -27,6 +27,9 @@ final class ActivityCenter {
             .map(\.element)
     }
 
+    /// Registered on the first monitored command. Unlike a tab, its page is only offered while running.
+    var commands: CommandActivity? { activities.first { $0 is CommandActivity } as? CommandActivity }
+
     /// The most important live activity.
     var liveActivity: (any IslandActivity)? {
         liveActivities.first

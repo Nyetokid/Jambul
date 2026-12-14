@@ -131,31 +131,35 @@ final class GlyphFlightTests {
         return Set((found.ids ?? [:]).keys)
     }
 
-    @Test func theTimersDialHasAPlaceOnItsTabAndOnHome() async throws {
+    @Test func theTimersDialHasAPlaceOnlyOnItsTab() async throws {
         let timer = registerWithAPausedTimer()
         defer { timer.stop() }
         let glyph = try #require(timer.compactGlyph)
         #expect(try await glyphsShown(by: timer.tab).contains(glyph))
-        #expect(try await glyphsShown(by: HomeTab(center: activities)).contains(glyph))
+        #expect(try await glyphsShown(by: HomeTab(center: activities)).isEmpty)
     }
 
-    @Test func keepAwakesEyesHaveAPlaceOnItsTabAndOnHome() async throws {
+    @Test func keepAwakesEyesHaveAPlaceOnlyOnItsTab() async throws {
         let keepAwake = KeepAwakeActivity(activities: activities, defaults: defaults, bootSession: nil, holdsScreen: false)
         keepAwake.start()
         defer { keepAwake.stop() }
         let glyph = try #require(keepAwake.compactGlyph)
         #expect(try await glyphsShown(by: keepAwake.tab).contains(glyph))
-        #expect(try await glyphsShown(by: keepAwake.homeCard).contains(glyph))
+        activities.register(keepAwake)
+        #expect(try await glyphsShown(by: HomeTab(center: activities)).isEmpty)
     }
 
-    @Test func aWorkingSessionsCircleIsWhereClaudesLogoTravels() async throws {
+    @Test func onlyASessionWaitingForAnAnswerHasADestinationOnHome() async throws {
         let agent = AgentActivity(activities: activities)
         agent.connectedProviders = [.claude]
         agent.receive(AgentEvent(kind: .sessionStart, session: "s1", cwd: "/tmp/work/Jambul"))
         agent.receive(AgentEvent(kind: .prompt, session: "s1", cwd: "/tmp/work/Jambul"))
         let glyph = try #require(agent.compactGlyph)
         #expect(try await glyphsShown(by: agent.tab).contains(glyph))
-        #expect(try await glyphsShown(by: agent.homeCard).contains(glyph))
+        activities.register(agent)
+        #expect(try await glyphsShown(by: HomeTab(center: activities)).isEmpty)
+        agent.receive(AgentEvent(kind: .permission, session: "s1", toolName: "Bash"))
+        #expect(try await glyphsShown(by: HomeTab(center: activities)).contains(glyph))
     }
 
     /// Opened from beside the notch, the island ends up drawn exactly as its content alone: the glyph that flew in has

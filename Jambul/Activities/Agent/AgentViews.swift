@@ -12,7 +12,6 @@ extension AgentActivity {
     }
 
     var tab: some View { AgentTab(activity: self) }
-    var homeCard: some View { AgentHomeCard(activity: self) }
 }
 
 struct AgentCompactGlyph: View {
@@ -59,75 +58,23 @@ private struct AgentCompactValue: View {
     }
 }
 
-/// A session's state at a glance, in a circle: a check when done, a third of a ring while working, a raised hand while it
-/// waits on the owner, an exclamation mark when it failed. The working ring turns a step on each beat while someone can
-/// see it, so it reads as busy rather than as a level; one state gives way to the next in a blur.
-struct AgentStatusCircle: View {
+/// Replaces the tower once the turn ends.
+private struct SessionOutcome: View {
     let state: AgentSession.State
-    let tint: Color
-    var size: CGFloat = 24
-    @Environment(\.islandIsVisible) private var isVisible
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var steps = 0
-
-    private var turns: Bool { state == .working && isVisible && !reduceMotion }
 
     var body: some View {
-        face
-            .id(kind)
-            .transition(Motion.glyphSwap)
-            .animation(Motion.valueChange, value: kind)
-            .task(id: turns) {
-                guard turns else { return }
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: Motion.Usage.untilNextBeat())
-                    guard !Task.isCancelled else { return }
-                    withAnimation(Motion.Usage.workingStep) { steps += 1 }
-                }
-            }
-    }
-
-    /// What is drawn, by state: asking and needing permission differ only in the symbol.
-    private var kind: Int {
-        switch state {
-        case .working: 0
-        case .needsYou(let isQuestion): isQuestion ? 1 : 2
-        case .done: 3
-        case .failed: 4
-        case .stopped, .ready, .unavailable: 5
-        }
-    }
-
-    private var face: some View {
         ZStack {
-            switch state {
-            case .working:
-                Circle().stroke(.white.opacity(0.16), lineWidth: 2.5)
-                Circle()
-                    .trim(from: 0, to: 0.3)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90 + Double(steps) * Motion.Agent.workingStepAngle))
-            case .needsYou(let isQuestion):
-                Circle().fill(.yellow)
-                symbol(isQuestion ? "questionmark" : "hand.raised.fill")
-            case .done:
-                Circle().fill(.white)
-                symbol("checkmark")
-            case .failed:
-                Circle().fill(.red)
-                symbol("exclamationmark")
-            case .stopped, .ready, .unavailable:
+            if state == .done || state == .failed {
+                Circle().fill(state == .done ? Color.white : .red)
+                Image(systemName: state == .done ? "checkmark" : "exclamationmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.black)
+            } else {
                 Circle().stroke(.white.opacity(0.3), lineWidth: 2)
             }
         }
-        .frame(width: size, height: size)
-        .padding(1.25)
-    }
-
-    private func symbol(_ name: String) -> some View {
-        Image(systemName: name)
-            .font(.system(size: size * 0.46, weight: .bold))
-            .foregroundStyle(.black)
+        .frame(width: 24, height: 24)
+        .accessibilityHidden(true)
     }
 }
 
@@ -175,30 +122,34 @@ struct AgentTab: View {
         let sessions = activity.shownSessions
         let lastPage = max(0, (sessions.count - 1) / Self.rowsShown)
         let shownPage = min(activity.sessionPage, lastPage)
+        let rowHeight: CGFloat = lastPage > 0 ? 36 : 44
         Group {
-            if !activity.isConnected {
-                HStack(spacing: 12) {
-                    Text(String(localized: "See your coding sessions here"))
+            if !activity.isConnected || sessions.isEmpty {
+                HStack(spacing: 10) {
+                    SessionTower(waiting: false).opacity(0.6)
+                    Text(activity.isConnected ? "No coding sessions yet" : "See your coding sessions here")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Button("Connect") { activity.onConnect?() }
-                        .buttonStyle(.islandProminent(tint: activity.tint))
+                    Spacer(minLength: 0)
+                    if !activity.isConnected {
+                        Button("Connect") { activity.onConnect?() }
+                            .buttonStyle(.islandProminent(tint: activity.tint))
+                            // Keep the tower and label above the glass backdrop.
+                            .zIndex(-1)
+                    }
                 }
-            } else if sessions.isEmpty {
-                Text(String(localized: "No coding sessions yet"))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
+                .padding(.trailing, 10)
+                .illustratedCard(.indigo, radius: 13)
+                .clipShape(.rect(cornerRadius: 13, style: .continuous))
             } else {
                 let visible = activity.visibleSessions(in: sessions)
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 5) {
                     ForEach(visible) { session in
-                        AgentRow(session: session) { activity.openTerminal(for: session) }
-                            .frame(minHeight: IslandButtonStyle.roundSize)
+                        AgentRow(session: session, height: rowHeight) { activity.openTerminal(for: session) }
                     }
                     if lastPage > 0 {
                         // Keep the page controls under the pointer when the last page has only one row.
                         if visible.count < Self.rowsShown {
-                            Color.clear.frame(height: IslandButtonStyle.roundSize)
+                            Color.clear.frame(height: rowHeight)
                         }
                         HStack(spacing: 6) {
                             if shownPage > 0 {
@@ -214,7 +165,7 @@ struct AgentTab: View {
                         }
                             .buttonStyle(.plain)
                             .font(.system(size: 11, weight: .medium))
-                            .padding(.leading, 38)
+                            .padding(.leading, 66)
                     }
                 }
             }
@@ -225,14 +176,51 @@ struct AgentTab: View {
     }
 }
 
+/// A second pair of waves spreads out once when the session needs an answer.
+struct SessionTower: View {
+    let waiting: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let color = waiting ? Color.yellow : Color(red: 0.76, green: 0.68, blue: 1)
+        Image(.signalTower)
+            .overlay(alignment: .top) {
+                ZStack {
+                    Circle().fill(color.opacity(0.18)).frame(width: 17, height: 17)
+                    Circle().fill(color).frame(width: 8, height: 8)
+                    Image(.radioWaves)
+                    if waiting {
+                        Image(.radioWaves)
+                            .scaleEffect(1.52)
+                            .transition(reduceMotion ? .opacity : Motion.Agent.signalSpread)
+                    }
+                }
+                .foregroundStyle(color)
+                .padding(.top, 2)
+                .animation(reduceMotion ? nil : Motion.Agent.signal, value: waiting)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 private struct AgentRow: View {
     let session: AgentSession
+    let height: CGFloat
     let openTerminal: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            AgentStatusCircle(state: session.state, tint: session.provider.brandColor)
-                .islandGlyph(AgentActivity.glyph(of: session))
+        HStack(spacing: 6) {
+            Group {
+                if session.isActive {
+                    SessionTower(waiting: session.needsYou)
+                        .scaleEffect(min(height / 40, 1))
+                } else {
+                    SessionOutcome(state: session.state)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .islandGlyph(AgentActivity.glyph(of: session))
+            .frame(width: 60, height: height)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     ProviderSymbol(provider: session.provider, size: 12)
@@ -243,18 +231,18 @@ private struct AgentRow: View {
                     AgentStatusLine(session: session)
                         .font(.system(size: 11, weight: .medium))
                         .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(session.needsYou ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(session.needsYou ? Color.yellow : .white.opacity(0.75))
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(detail)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.72))
                         .truncationMode(.tail)
                     Spacer(minLength: 0)
                     if let summary = session.workSummary {
                         Text(summary)
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.white.opacity(0.62))
                             .monospacedDigit()
                     }
                 }
@@ -268,6 +256,10 @@ private struct AgentRow: View {
                 .accessibilityLabel(Text("Open session app"))
             }
         }
+        .padding(.trailing, 7)
+        .frame(height: height)
+        .illustratedCard(session.needsYou ? .orange : .indigo, radius: 13)
+        .clipShape(.rect(cornerRadius: 13, style: .continuous))
     }
 
     /// What it is doing, or what it said or what went wrong once the turn ended.
@@ -275,56 +267,6 @@ private struct AgentRow: View {
         switch session.state {
         case .working, .needsYou: session.step ?? session.provider.sessionName
         default: session.reply ?? session.step ?? session.provider.sessionName
-        }
-    }
-}
-
-/// The sessions' card on Home: the most pressing session's state or the number of active sessions.
-private struct AgentHomeCard: View {
-    let activity: AgentActivity
-    @Environment(\.islandIsVisible) private var isVisible
-
-    var body: some View {
-        if let session = activity.shownSessions.first {
-            HomeCardContent(Text("Sessions")) {
-                AgentStatusCircle(state: session.state, tint: session.provider.brandColor, size: 15)
-                    .islandGlyph(AgentActivity.glyph(of: session))
-            } value: {
-                if activity.activeCount > 1 {
-                    Text("\(activity.activeCount) active")
-                        .foregroundStyle(session.needsYou ? .yellow : .white)
-                } else {
-                    value(session)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func value(_ session: AgentSession) -> some View {
-        switch session.state {
-        case .working:
-            let since = session.turnStartedAt ?? session.lastEventAt
-            TimelineView(.periodic(from: since + 1, by: isVisible ? 60 : 3_600)) { context in
-                Text(AgentActivity.runningFor(context.date.timeIntervalSince(since)))
-                    .foregroundStyle(activity.tint)
-            }
-        case .needsYou:
-            // How long it has waited: "Needs you" doesn't fit one of five cards, and the raised hand says why.
-            TimelineView(.periodic(from: session.stateSince + 1, by: isVisible ? 60 : 3_600)) { context in
-                Text(AgentActivity.runningFor(context.date.timeIntervalSince(session.stateSince)))
-                    .foregroundStyle(.yellow)
-            }
-        case .done:
-            Text("Done")
-        case .failed:
-            Text("Failed")
-                .foregroundStyle(.red)
-        case .unavailable:
-            Text("Unknown")
-                .foregroundStyle(.secondary)
-        case .stopped, .ready:
-            Text("Stopped")
-                .foregroundStyle(.secondary)
         }
     }
 }

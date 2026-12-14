@@ -107,14 +107,12 @@ final class AgentActivity: IslandActivity {
     /// Its tool's symbol and the count of other sessions.
     var compactLeadingWidth: CGFloat { IslandLayout.compactGlyphHeight + 22 }
     var compactSlotWidth: CGFloat { 59 }
-    /// The session beside the notch, whose circle the tab and the card on Home show: the symbol travels to it.
+    /// The symbol travels to the session on its tab or to a request on Home.
     var compactGlyph: String? { liveSession.map(Self.glyph) }
 
     static func glyph(of session: AgentSession) -> String { "agent.\(session.id)" }
     var isLive: Bool { sessions.values.contains(where: \.isActive) }
     var priority: ActivityPriority { sessions.values.contains(where: \.needsYou) ? .high : .low }
-    var showsHomeCard: Bool { isConnected && !shownSessions.isEmpty }
-    var homeCardIsQuiet: Bool { !isLive }
     var activeCount: Int { sessions.values.filter(\.isActive).count }
     static let rowsPerPage = 2
     var sessionPage = 0

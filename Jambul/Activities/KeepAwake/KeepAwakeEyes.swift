@@ -15,8 +15,8 @@ enum EyesClosing: Equatable {
 enum EyesSize {
     /// Beside the notch, as tall as the other glyphs there.
     case compact
-    /// On its card on Home and in its peeks: the compact eyes scaled to the card's 18 pt glyph row.
-    case card
+    /// The compact eyes at 18 pt for a peek.
+    case peek
     /// On its tab, inside the face: the compact eyes scaled to 40 pt.
     case face
     // The eyes that fly from beside the notch are scaled by height to the larger sizes' boxes, so each larger size is
@@ -29,7 +29,7 @@ enum EyesSize {
             EyesMetrics(box: CGSize(width: 16, height: 16), eye: CGSize(width: 6.5, height: 10), gap: 3,
                         glintRadius: 1.1, glintInset: CGPoint(x: 2.25, y: 2.5), lineWidth: 1.8, lidDepth: 1.6,
                         glance: 0.75)
-        case .card:
+        case .peek:
             EyesMetrics(box: CGSize(width: 18, height: 18), eye: CGSize(width: 7.5, height: 11), gap: 3,
                         glintRadius: 1.25, glintInset: CGPoint(x: 2.5, y: 2.75), lineWidth: 2, lidDepth: 1.8,
                         glance: 0.85)

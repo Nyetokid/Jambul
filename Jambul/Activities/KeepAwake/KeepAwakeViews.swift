@@ -26,10 +26,8 @@ extension KeepAwakeActivity {
         }
     }
 
-    /// Its face on the left, which turns it on or off; what it is doing in the middle; its buttons on the right.
     var tab: some View {
-        HStack(spacing: 16) {
-            KeepAwakeFace(activity: self)
+        VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .leading) {
                 if isOn, let since {
                     KeepAwakeMinutes(since: since) { date in
@@ -47,7 +45,7 @@ extension KeepAwakeActivity {
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Keep Awake")
-                            .font(IslandLayout.tabTitleFont)
+                            .font(.system(size: 23, weight: .semibold))
                         Text("Display sleeps as usual")
                             .font(IslandLayout.tabDetailFont)
                             .foregroundStyle(.secondary)
@@ -57,29 +55,11 @@ extension KeepAwakeActivity {
             }
             .lineLimit(1)
             .animation(Motion.tabStateChange, value: isOn)
-            Spacer(minLength: 0)
             KeepAwakeControls(activity: self)
         }
         .foregroundStyle(.white)
-    }
-
-    /// Its card on Home: its eyes, and how long it has been on in its color, or shut eyes and "Off".
-    var homeCard: some View {
-        HomeCardContent(Text("Keep Awake")) {
-            KeepAwakeEyes(size: .card, isOpen: isOn, closing: closing, tint: tint, lidColor: .white.opacity(0.45))
-                .accessibilityHidden(true)
-                .islandGlyph(compactGlyph)
-        } value: {
-            if isOn, let since {
-                KeepAwakeMinutes(since: since) { date in
-                    Text(Self.onFor(since: since, at: date))
-                }
-                .foregroundStyle(tint)
-            } else {
-                Text("Off")
-                    .foregroundStyle(HomeCardStyle.offColor)
-            }
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .tabLandscape { KeepAwakeLake(activity: self) }
     }
 
     /// Turned on a moment ago, so the eyes open as they appear, rather than appearing as they are.
@@ -88,80 +68,69 @@ extension KeepAwakeActivity {
     }
 }
 
-/// Keep Awake's face on its tab: its eyes on a rounded square that glows in its color while on, and shut with a few
-/// "z" while off. The whole face is a button that turns it on or off, so the largest thing on the tab is also the
-/// easiest to click.
+/// The sun rises from behind the shore. Only the face takes clicks, in the same place even as it moves.
+private struct KeepAwakeLake: View {
+    let activity: KeepAwakeActivity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            TabImage(.nightSky).accessibilityHidden(true)
+                .opacity(activity.isOn ? 0 : 1)
+            TabImage(.daybreak).accessibilityHidden(true)
+                .opacity(activity.isOn ? 1 : 0)
+            KeepAwakeFace(activity: activity)
+                .offset(x: 163, y: 10)
+            TabImage(.lakeshore).accessibilityHidden(true)
+                .offset(y: 48)
+                .allowsHitTesting(false)
+            TabImage(.ripple).accessibilityHidden(true)
+                .scaleEffect(x: activity.isOn ? 1.35 : 1, y: 1)
+                .offset(x: 193, y: 86)
+                .allowsHitTesting(false)
+        }
+        .animation(reduceMotion ? nil : Motion.tabStateChange, value: activity.isOn)
+    }
+}
+
 private struct KeepAwakeFace: View {
     let activity: KeepAwakeActivity
     @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let peeks = isHovered && !activity.isLive
+        let ink = Color(red: 0.15, green: 0.13, blue: 0.26)
         Button {
             activity.toggleFromFace()
         } label: {
             ZStack {
-                KeepAwakeEyes(size: .face, isOpen: activity.isOn, closing: activity.closing, tint: activity.tint,
-                              lidColor: .white.opacity(0.42), peeks: isHovered && !activity.isLive)
+                TabImage(.sleepingMoon).opacity(activity.isOn ? 0 : 1)
+                TabImage(.wakingSun).opacity(activity.isOn ? 1 : 0)
+                KeepAwakeEyes(size: .face, isOpen: activity.isOn, closing: activity.closing, tint: ink,
+                              lidColor: ink, peeks: peeks)
                     .islandGlyph(activity.compactGlyph)
-                if !activity.isLive {
-                    KeepAwakeSnore()
-                        .transition(.opacity.combined(with: .offset(y: 4)))
+                if !activity.isLive && !peeks {
+                    Text(verbatim: "z").font(.system(size: 12, weight: .bold, design: .rounded))
+                        .overlay { Text(verbatim: "z").font(.system(size: 9, weight: .bold)).offset(x: 8, y: -7) }
+                        .foregroundStyle(.white.opacity(0.85))
+                        .offset(x: 37, y: -25)
+                        .transition(.opacity)
                 }
             }
-            .frame(width: KeepAwakeFaceStyle.size, height: KeepAwakeFaceStyle.size)
-            .animation(Motion.tabStateChange, value: activity.isLive)
+            .offset(y: activity.isOn ? -10 : peeks ? 1 : 4)
+            .animation(reduceMotion ? nil : Motion.landscapeLift, value: activity.isOn)
+            .animation(reduceMotion ? nil : Motion.tabHover, value: peeks)
+            .frame(width: 100, height: 100)
+            .contentShape(.circle)
         }
-        .buttonStyle(KeepAwakeFaceStyle(isOn: activity.isOn, isHovered: isHovered))
+        .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .accessibilityLabel(activity.isOn ? Text("Turn Off Keep Awake") : Text("Turn On Keep Awake"))
     }
 }
 
-/// Three "z" rising from the sleeping face's top right.
-private struct KeepAwakeSnore: View {
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Text(verbatim: "z").font(.system(size: 11, weight: .bold, design: .rounded)).offset(x: 59, y: 15)
-            Text(verbatim: "z").font(.system(size: 9, weight: .bold, design: .rounded)).offset(x: 65, y: 8)
-            Text(verbatim: "z").font(.system(size: 7, weight: .bold, design: .rounded)).offset(x: 70, y: 2)
-        }
-        .foregroundStyle(.white.opacity(0.45))
-        .frame(width: KeepAwakeFaceStyle.size, height: KeepAwakeFaceStyle.size, alignment: .topLeading)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The face's rounded square: a soft glow in Keep Awake's color while on, a faint fill while off, a little brighter
-/// under the pointer, and sinking while pressed, like the island's other buttons. The whole square is its hit area.
-private struct KeepAwakeFaceStyle: ButtonStyle {
-    static let size: CGFloat = 84
-    static let cornerRadius: CGFloat = 26
-
-    let isOn: Bool
-    let isHovered: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-        let lift = configuration.isPressed ? 0.06 : isHovered ? 0.03 : 0
-        configuration.label
-            .background {
-                ZStack {
-                    shape.fill(.white.opacity((isOn ? 0 : 0.07) + lift))
-                    shape.fill(RadialGradient(colors: [.cyan.opacity(0.26 + lift), .cyan.opacity(0.1 + lift)],
-                                              center: UnitPoint(x: 0.5, y: 0.45), startRadius: 0,
-                                              endRadius: Self.size * 0.6))
-                        .opacity(isOn ? 1 : 0)
-                }
-                .animation(Motion.tabStateChange, value: isOn)
-            }
-            .contentShape(shape)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(Motion.buttonPress, value: configuration.isPressed)
-            .animation(Motion.tabHover, value: isHovered)
-    }
-}
-
-/// Turn Off while it is live, or Turn On, with Until Done below it while a coding session works or waits on the owner.
+/// Until Done joins Turn On while a coding session works or waits on the owner.
 private struct KeepAwakeControls: View {
     let activity: KeepAwakeActivity
 
@@ -174,8 +143,7 @@ private struct KeepAwakeControls: View {
             }
             .buttonStyle(.island())
         } else {
-            // Turn On is the one in its color, Until Done under it, so the line beside them keeps its room.
-            VStack(alignment: .trailing, spacing: 6) {
+            HStack(spacing: 7) {
                 Button { activity.start() } label: {
                     Label("Turn On", systemImage: "power")
                 }
