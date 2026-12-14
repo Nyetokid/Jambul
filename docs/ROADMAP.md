@@ -32,7 +32,7 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 - **Si Jambul:** the illustrated bird follows the pointer on Home and peeks over the island with a move for each kind of news. Three moves take turns when a session finishes. Each kind brings the bird at most once in ten minutes, and not with Reduce Motion.
 - **Its own look:** an icon of a crested bird whose eye is the island, in the menu bar and in Finder, and symbols of Jambul's own for the AI tools instead of their logos: C for Claude, `>_` for Codex and A for Antigravity.
 - **Version check:** once a day Jambul asks jambul.web.id whether a newer version is out, and shows it in a peek and in its menu. The site counts the checks by country to know how many Macs use Jambul, without addresses or identifiers; one command turns the check off.
-- **Open source:** a public repository with documentation and contribution guides. Every pull request is built, unit-tested and scanned for secrets and personal data. A workflow builds each release and publishes it on GitHub, starting with 0.1.0, and jambul.web.id offers it a few minutes later.
+- **Distribution:** free downloads, checksums, release notes and issue reports on [GitHub](https://github.com/Nyetokid/Jambul). [0.11.0](https://github.com/Nyetokid/Jambul/tree/v0.11.0) is the last open source release.
 - **Prayer times and imsakiyah:** optional countdowns and reminders for an Indonesian city or regency, with monthly schedules from [EQuran.id](https://equran.id/apidev/shalat) saved for offline use.
 
 ## Next

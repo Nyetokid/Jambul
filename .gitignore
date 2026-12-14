@@ -1,3 +1,14 @@
+# App sources and builds do not belong in this repository.
+/Jambul/
+/JambulTests/
+*.swift
+*.xcodeproj/
+*.xcworkspace/
+/project.yml
+*.app/
+*.zip
+*.dSYM/
+
 # Build output and Xcode's per-user files
 .DS_Store
 build/

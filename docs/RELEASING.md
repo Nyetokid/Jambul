@@ -1,24 +1,28 @@
-# Releasing Jambul
+# Publishing Jambul downloads
 
-Releases are built and published by the [Release workflow](../.github/workflows/release.yml) when a version tag is pushed. Versions follow [Semantic Versioning](https://semver.org): `MAJOR.MINOR.PATCH`, still below 1.0 while Jambul settles.
+This repository hosts downloads and documentation. App releases after 0.11.0 are built separately. Never import app commits, trees, tags or source archives. Use a separate checkout for this repository.
 
-## Steps
-1. **Prepare the release on a branch:**
-   - In `CHANGELOG.md`, rename "Unreleased" to the new version and date, such as `## [0.2.0] - 2026-12-01`, add a one-line summary under it, and start a new empty "Unreleased" section above it. At the bottom, point the `[Unreleased]` link at the new tag and add a compare link for the new version.
-   - In `project.yml`, set `MARKETING_VERSION` to the new version and raise `CURRENT_PROJECT_VERSION` by one. Then run `xcodegen generate`.
-   - In `.github/ISSUE_TEMPLATE/bug_report.yml`, set the Jambul version placeholder to the new version.
-   - Commit it as `Release 0.2.0`, run `./scripts/test.sh`, and ship it with `scripts/ship.sh`, which opens the pull request and merges it once CI passes.
-2. **Tag the merged commit on `main`:**
+1. Verify the app, its version, signature, ZIP contents, checksum and release notes before changing the public repository. Keep the files in a temporary directory outside this checkout.
+2. On a branch from `main`, update `CHANGELOG.md`, the bug report version in `.github/ISSUE_TEMPLATE/bug_report.yml` and any changed documentation. Link new changelog entries to the release, not to code comparisons. Confirm `LICENSE` and `THIRD_PARTY_NOTICES.md` match the packaged files. Run `./scripts/setup.sh` on a fresh clone. Ship one commit with `scripts/ship.sh`.
+3. In this checkout only, tag the merged documentation commit. Use `version` without the `v` and `stage` for the directory holding the verified files. Check `git remote -v` first.
+
    ```sh
-   git switch main && git pull
-   git tag -a v0.2.0 -m "Jambul 0.2.0"
-   git push origin v0.2.0
+   set -e
+   zip="Jambul-$version.zip"
+   git switch main
+   git fetch origin main
+   git merge --ff-only origin/main
+   target=$(git rev-parse origin/main)
+   test "$(git rev-parse HEAD)" = "$target"
+   test -z "$(git status --porcelain)"
+   (cd "$stage" && shasum -a 256 -c "$zip.sha256")
+   scripts/scan.sh text "$stage/notes.md"
+   git tag -a "v$version" -m "Jambul $version" "$target"
+   git push origin "v$version"
+   gh release create "v$version" --repo Nyetokid/Jambul --verify-tag \
+     "$stage/$zip" "$stage/$zip.sha256" --title "Jambul $version" --notes-file "$stage/notes.md"
    ```
-   The pre-push hook scans the tag too, so its message and its tagger, your `user.email`, must hold nothing private.
-3. **The workflow** first runs the same scan as CI over every commit and tag, and publishes nothing if it finds anything. It then builds the Release configuration on a macOS runner and checks that both the tag and the built app match `MARKETING_VERSION`. Finally it zips `Jambul.app`, writes a SHA-256 checksum, and publishes a GitHub release with that version's notes from `CHANGELOG.md`, followed by a short install note. Then it starts the website's build, so [jambul.web.id](https://jambul.web.id) shows the new version and its notes a few minutes later; that takes the `JAMBULWEB_DISPATCH_TOKEN` secret, and without it the site catches up at its daily rebuild.
-4. **Check the release:** download the zip on a Mac, verify it with `shasum -a 256 -c Jambul-<version>.zip.sha256`, and open it as the README describes.
 
-## Signing
-Releases are ad-hoc signed and not notarized, because Jambul doesn't have an Apple Developer ID yet. That's why macOS asks people to choose **Open Anyway** the first time, and why the Release workflow ends each release's notes with that step. Take the step out of the install note once releases are notarized.
+4. Verify the public ZIP and checksum. The [website notification](../.github/workflows/notify-website.yml) runs when the release is published. Check that [jambul.web.id](https://jambul.web.id) offers the right version. If the notification is unavailable, the site catches up at its daily rebuild.
 
-Notarization and automatic updates with Sparkle are planned for later. When they come, the signing certificate, its password and the notarization credentials will live only in GitHub Actions secrets for the Release workflow, never in the repository or in a log.
+Never move or delete an existing release tag. GitHub's automatic source archives for new releases contain this repository's documentation and tools, not the app.

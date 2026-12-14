@@ -76,5 +76,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Unit tests
-        run: ./scripts/test.sh
+      - name: Check the public distribution files
+        run: |
+          for file in README.md LICENSE CHANGELOG.md THIRD_PARTY_NOTICES.md SECURITY.md; do
+            test -s "$file"
+          done
+          if git ls-files -- Jambul JambulTests '*.swift' '*.xcodeproj/*' project.yml | grep .; then
+            echo '::error::App sources do not belong in the distribution repository.'
+            exit 1
+          fi
+
+      # The last open source release is still available to build from this repository.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 44b9b9446a897f212c467bb705ce22299dbac37e # v0.11.0
+          path: archive
+          persist-credentials: false
+
+      - name: Build and test the 0.11.0 archive
+        run: ./archive/scripts/test.sh

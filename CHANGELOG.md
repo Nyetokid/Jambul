@@ -4,6 +4,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+### Changed
+- Jambul remains free to use, but 0.11.0 was the last open source release.
+
 ## [0.11.0] - 2026-12-14
 Si Jambul has a home on the island, and you can now follow terminal commands and check prayer times across Indonesia.
 
@@ -183,7 +186,7 @@ The first public release.
 - Day and time beside the notch while a full-screen app hides the menu bar, written as the locale writes them and shortened where a 12-hour clock needs the room, and an option to hide the island in full screen.
 - Settings: open at login, hover speed, haptic taps and the timer's sound.
 
-[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Nyetokid/Jambul/blob/main/CHANGELOG.md#unreleased
 [0.11.0]: https://github.com/Nyetokid/Jambul/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Nyetokid/Jambul/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Nyetokid/Jambul/compare/v0.8.0...v0.9.0
