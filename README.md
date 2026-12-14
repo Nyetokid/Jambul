@@ -6,6 +6,17 @@ A free notch utility for macOS: small, quiet and fast.
 
 Jambul turns the notch into a living island. Hover over it to open it, move away to close it, or click to toggle. Activities that are running rest beside the notch, and short messages, called peeks, slide out when something happens.
 
+> [!NOTE]
+> **Jambul is now developed privately.**
+>
+> Starting with version 0.12.0, Jambul will be distributed as closed-source software. Jambul remains free to use and is actively maintained.
+>
+> This repository continues to host official releases, documentation, bug reports and feature requests.
+>
+> [Version 0.11.0](https://github.com/Nyetokid/Jambul/tree/v0.11.0) remains available as the last open-source release under its original license.
+>
+> Thank you to everyone who has supported Jambul along the way. ❤️
+
 ## Features
 - **Timer:** pick 1, 5, 10, 15, 25, 45 or 60 minutes. Hover to see when it would end. A hot air balloon takes off when you start the timer and descends as time runs out. A small dial and the time left rest beside the notch; open the island to add a minute, pause or cancel. When it ends you get a peek, a sound and haptic taps on the trackpad. If the Mac was asleep, the timer ends once it fully wakes; if the screen was locked, the peek waits until you unlock it.
 - **Keep Awake:** keeps the display on until you turn it off, for long downloads, builds or coding agents. Click the sleeping moon to wake it up. The sun rises over the lake, and the eyes and elapsed time appear beside the notch. It turns itself off at 20% battery (or 5%, if you turned it on below 20%) or, when you choose Until Done, once the monitored coding sessions finish.
@@ -58,8 +69,8 @@ Jambul monitors up to 32 commands at a time. If the island is full or closed, th
 
 Commands that finish together share a peek. For a failure or disconnect, open **Command Issues** in Jambul’s menu bar menu to see the name and exit code or disconnect notice, even if a later command succeeded. Click an issue to dismiss it. The menu item disappears when none remain.
 
-## Build from source
-[Jambul 0.11.0](https://github.com/Nyetokid/Jambul/tree/v0.11.0) is the last open source release. Newer releases are distributed as an app, not as source code. To build 0.11.0 with Xcode 27, XcodeGen and gitleaks installed:
+## Open Source Archive
+To build [Jambul 0.11.0](https://github.com/Nyetokid/Jambul/tree/v0.11.0), install Xcode 27, XcodeGen and gitleaks, then run:
 
 ```sh
 git clone --branch v0.11.0 --single-branch https://github.com/Nyetokid/Jambul.git Jambul-0.11.0
@@ -89,7 +100,7 @@ Jambul never reads a login token.
 ## Performance
 Jambul aims for about 0% CPU while idle and less than 30 MB of memory. It reacts to system events instead of polling. The one exception is the Mac working hard: once it has warmed up, Jambul reads the CPU load once a minute until the load eases off and the Mac cools down. The System tab reads its numbers every two seconds, only while it's open. Anything that keeps moving on its own either moves in short steps on a beat, holding still in between, or uses Core Animation, and it pauses while nobody can see the island.
 
-## Contributing
+## Feedback & Support
 [Report a bug or suggest a feature](https://github.com/Nyetokid/Jambul/issues/new/choose). See the [contribution guide](CONTRIBUTING.md), [roadmap](docs/ROADMAP.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
 
 To report a security problem, see [SECURITY.md](SECURITY.md); please don't open a public issue for it.
