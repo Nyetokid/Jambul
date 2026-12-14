@@ -4,6 +4,9 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+Si Jambul has a home on the island, and you can now follow terminal commands and check prayer times across Indonesia.
+
 ### Added
 - Choose an Indonesian city or regency in Settings → Prayer for local prayer times, countdowns and optional fasting reminders.
 - Follow terminal commands with `jambul run`, see progress and results in the island, and keep the display on until monitored commands finish.
@@ -180,7 +183,8 @@ The first public release.
 - Day and time beside the notch while a full-screen app hides the menu bar, written as the locale writes them and shortened where a 12-hour clock needs the room, and an option to hide the island in full screen.
 - Settings: open at login, hover speed, haptic taps and the timer's sound.
 
-[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Nyetokid/Jambul/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Nyetokid/Jambul/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Nyetokid/Jambul/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Nyetokid/Jambul/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Nyetokid/Jambul/compare/v0.7.0...v0.8.0
