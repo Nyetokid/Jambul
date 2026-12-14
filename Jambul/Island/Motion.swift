@@ -221,50 +221,65 @@ enum Motion {
         static let workingStepAngle: Double = 36
     }
 
-    /// The bird on Home dips, leaves its perch, then settles on the same spot.
-    struct HomeHop {
-        static let duration: TimeInterval = 0.58
+    /// One-shot offsets from the bird's resting pose, in seconds and drawing units or degrees.
+    enum Bird {
+        static let glance = 0.09, lean = 0.19, follow = 0.32
+        static let crestBounce = 0.32
+        static let lidTimes: [NSNumber] = [0, 0.84, 1]
+        typealias Track = [(Double, Double)]
+        static let blink: Track = [(0, 0), (1.57, 0), (1.65, -0.94), (1.74, 0)]
+        static let wake: Track = [(0, -0.86), (0.24, -0.86), (0.39, 0)]
+        static let stretch: Track = [(0, -0.09), (0.17, -0.09), (0.51, 0.06), (0.87, 0)]
+        static let spread: Track = [(0, 0), (0.17, 0), (0.52, 62), (0.87, 0)]
+        static let wave: Track = [(0, 0), (0.17, 0), (0.52, 62), (0.81, 8), (1.09, 112),
+                                  (1.33, 82), (1.54, 118), (1.75, 84), (1.94, 110), (2.24, 0)]
+        static let curious: Track = [(0, 0), (0.35, 14), (0.73, 0)]
+        static let sunset: Track = [(0, 0), (0.28, -4), (0.57, -4), (0.78, 0)]
+        static let yawn: Track = [(0, 0), (0.15, 0), (0.64, 3.25), (1.16, 0)]
+        static let doze: Track = [(0, 0), (0.66, -8), (1.18, 4), (1.45, 0)]
 
-        /// Keep the trigger unchanged if the pointer returns before the bird lands.
-        static func trigger(after previous: ContinuousClock.Instant?,
-                            at now: ContinuousClock.Instant) -> ContinuousClock.Instant {
-            if let previous, now - previous < .seconds(duration) { return previous }
-            return now
-        }
+        static let rise: Track = [(0, 202), (0.48, -8), (0.59, 0)]
+        static let startled: Track = [(0, 0), (0.45, 0), (0.53, -0.1), (0.65, 0.06), (0.87, -0.07), (0.98, 0)]
+        static let hop: Track = [(0, 0), (0.52, 0), (0.7, -11), (0.88, 0)]
+        static let flutter: Track = [(0, 0), (0.26, 48), (0.5, -20), (0.7, 35), (0.97, 0)]
+        static let point: Track = [(0, 0), (0.95, 0), (1.19, 37), (1.86, 37), (2.14, 0)]
+        static let read: Track = [(0, 0), (1.06, 0), (1.22, 6), (1.94, 6), (2.16, 0)]
+        static let bounce: Track = [(0, 0), (0.46, 15), (0.71, -13), (0.99, 10), (1.24, 0)]
 
-        enum Pose { case rest, crouch, airborne }
-        var pose = Pose.rest
-        var lift: CGFloat = 0
-        var tilt: Double = 0
-        var stretch: CGFloat = 1
-
-        init(at progress: Double) {
-            switch progress {
-            case 0..<0.10:
-                stretch = 1 - progress * 1.8
-            case 0.10..<0.22:
-                pose = .crouch
-                stretch = 1 + (progress - 0.10) * 1.6
-            case 0.22..<0.82:
-                pose = .airborne
-                let height = sin((progress - 0.22) / 0.60 * .pi)
-                lift = 10 * height
-                tilt = -7 * height
-            case 0.82..<1:
-                stretch = 1 - 0.10 * sin((progress - 0.82) / 0.18 * .pi)
-            default: break
-            }
-        }
+        static let tap: Track = [(0, 0), (0.56, 0), (0.7, -10), (0.79, 0), (0.92, -10), (1.01, 0)]
+        static let question: Track = [(0, 0), (0.58, 0), (0.85, 13), (1.32, -8), (1.86, 0)]
+        static let raise: Track = [(0, 0), (0.62, 0), (0.98, 102), (1.26, 94), (1.57, 66), (2.12, 0)]
+        static let aside: Track = [(0, 0), (0.62, 0), (0.98, -8), (1.46, -8), (1.91, 0)]
+        static let greet: Track = [(0, 0), (0.59, 0), (0.88, 113), (1.1, 82), (1.33, 116), (1.56, 66), (2.09, 0)]
+        static let nod: Track = [(0, 0), (0.65, 0), (0.8, 10), (0.97, 0), (1.12, 7), (1.28, 0)]
+        static let proud: Track = [(0, 0), (0.51, 0), (0.78, 0.065), (1.15, 0.055), (1.54, 0)]
+        static let wink: Track = [(0, 0), (0.65, 0), (0.74, 1), (1.07, 1), (1.16, 0)]
+        static let clap: Track = [(0, 0), (0.52, 0), (0.8, -94), (0.98, -44), (1.15, -94), (1.51, 0)]
+        static let lower: Track = [(0, 0), (0.52, 0), (0.8, 20), (0.98, 11), (1.15, 20), (1.51, 0)]
+        static let reach: Track = [(0, 0), (0.52, 0), (0.8, 12), (0.98, 0), (1.15, 12), (1.51, 0)]
+        static let smile: Track = [(0, 0), (0.58, 0), (0.7, 1), (1.34, 1), (1.45, 0)]
+        static let shine: Track = [(0, 0), (0.49, 0), (0.74, 1), (1.08, 0.45), (1.26, 1), (1.72, 0)]
+        static let shake: Track = [(0, 0), (0.55, 0), (0.73, -7), (0.94, 7), (1.14, -5), (1.33, 0)]
+        static let drop: Track = [(0, 0), (0.64, 0), (0.83, 1), (1.68, 1), (1.94, 0)]
+        static let trickle: Track = [(0, 0), (0.69, 0), (1.94, 18)]
+        static let ponder: Track = [(0, 0), (1.32, 0), (1.61, 10), (1.93, 10), (2.24, 0)]
+        static let twice: Track = [(0, 0), (0.58, 0), (0.75, 6), (1.08, 6), (1.25, -2), (1.55, 6), (2, 6), (2.24, 0)]
+        static let tired: Track = [(0, 0), (0.56, 0), (1.09, 3.25), (1.62, 0)]
+        static let sag: Track = [(0, 0), (0.62, 0), (1.25, -0.08), (1.72, 0)]
+        static let jolt: Track = [(0, 0), (0.55, 0), (0.69, 0.12), (0.82, -0.04), (1, 0)]
+        static let fan: Track = [(0, 0), (0.48, 0), (0.68, 68), (0.88, -8), (1.08, 68), (1.28, -8),
+                                 (1.48, 68), (1.68, -8), (1.88, 68), (2.16, 0)]
+        static let pant: Track = [(0, 0), (0.65, 0.2), (0.9, -0.22), (1.13, 0.2), (1.38, -0.22), (1.61, 0.2), (1.91, 0)]
+        static let wobble: Track = [(0, 0), (0.62, 0), (0.94, -12), (1.38, 12), (1.72, -7), (2.15, 0)]
+        static let roll: Track = [(0, 0), (0.61, 0), (0.94, -5), (1.28, 0), (1.62, 5), (1.98, 0)]
+        static let unplug: Track = [(0, 0), (0.49, 0), (0.67, 10), (1, 0)]
+        static let bow: Track = [(0, 0), (0.64, 0), (1.08, 12), (1.54, 12), (2.02, 0)]
+        static let reverence: Track = [(0, 0), (0.65, 0), (0.82, 1), (1.65, 1), (1.82, 0)]
     }
 
-    /// The bird's peek motion is in its clips (`Mascot`); the island only needs to know how long it takes to duck.
     enum Mascot {
-        /// The duck clip, 23 frames at 60 fps: the bird starts it this long before its peek closes.
+        /// How long before the peek closes Si Jambul starts to duck.
         static let duck: Duration = .milliseconds(383)
-        /// The duck clip fades in over the rest loop this long, six frames, as the bird leaves or holds still: the loop
-        /// can be mid-breath, mid-tilt or mid-blink, up to 0.6 pt off the duck's first pose, which cut over in a single
-        /// frame read as a hitch (measured).
-        static let handover: TimeInterval = 0.1
     }
 
     /// Coding sessions: the tower signal and the badges in completion peeks.

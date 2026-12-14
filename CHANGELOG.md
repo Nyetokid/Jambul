@@ -14,6 +14,7 @@ All notable changes to Jambul are listed here. The format follows [Keep a Change
 ### Changed
 - The island stays black, with glass buttons, a glass highlight on the selected tab and a brief glint along the bottom as it opens.
 - Home now shows Si Jambul on a fence, the date, battery charge and a shortcut to a waiting session or running command.
+- The same illustrated Si Jambul now appears on Home and in peeks, follows the pointer on Home and closes its eyes when you stroke its crest.
 - The island releases its landscape images when you leave a tab.
 - The tab highlight fades across the camera instead of sliding behind it.
 - The sleeping moon in Keep Awake turns into the sun when you turn it on.

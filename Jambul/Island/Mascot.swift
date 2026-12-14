@@ -1,11 +1,6 @@
-import AppKit
-import AVFoundation
 import SwiftUI
 
-/// Si Jambul, the crested bird from Jambul's icon, rendered in 3D for the island's peeks: one moment for each kind of
-/// news. The bird comes up over the island's edge with one of its moment's clips, taking turns where a moment has
-/// several; all of them end in the same pose, which a shared rest clip loops while the peek stays and a shared duck clip
-/// ends. The clips are HEVC with alpha, at 2x.
+/// One moment for each kind of news.
 enum Mascot: String, CaseIterable, Sendable {
     case timerDone, needsYou, asksYou, limitBack, newVersion, updateNotice
     case done, sessionsDone, sessionStopped
@@ -14,9 +9,7 @@ enum Mascot: String, CaseIterable, Sendable {
     case runningHot, tooHot, workingHard, outOfMemory
     case keepAwakeOff, prayer
 
-    /// The clips the bird comes up with in this moment; where there are several, one at random, never the one it came
-    /// with last. A clip can serve several moments, and each moment still keeps its own count of the bird's visits
-    /// (`IslandModel.mascotRest`).
+    /// Moments can share gestures without sharing their ten-minute rest.
     var intros: [MascotIntro] {
         switch self {
         case .timerDone: [.timer]
@@ -33,25 +26,18 @@ enum Mascot: String, CaseIterable, Sendable {
         // session's own peek follows at once.
         case .usageOut, .batteryLow, .keepAwakeOff: [.sleepy]
         case .charging: [.zap]
-        case .onBattery, .fullyCharged, .prayer: [.doneNod]
+        case .onBattery: [.unplug]
+        case .fullyCharged: [.full]
+        case .prayer: [.bow]
         case .runningHot, .tooHot, .workingHard: [.hot]
         case .outOfMemory: [.dizzy]
         }
     }
-
-    static var rest: URL? { clip("rest") }
-    static var duck: URL? { clip("duck") }
-
-    fileprivate static func clip(_ name: String) -> URL? {
-        Bundle.main.url(forResource: "mascot-\(name)", withExtension: "mov")
-    }
 }
 
-/// How Si Jambul comes up over the island's edge, each a clip of its own, named after its file. In every one it
-/// flutters up and lands with its feet on the edge. Its wings do what hands would, pointing at the news; its feet do
-/// what a bird's feet do: grip, tap and scratch.
+/// How Si Jambul greets the news after landing on the island's edge.
 enum MascotIntro: String, CaseIterable, Sendable {
-    /// Taps a foot, startled, then points at "Timer done".
+    /// Hops, startled, then points at "Timer done".
     case timer
     /// Knocks on the edge with a foot, then points at the session that waits.
     case needs
@@ -67,7 +53,7 @@ enum MascotIntro: String, CaseIterable, Sendable {
     case doneWink = "done-wink"
     /// Claps its wings twice in front of its chest, beaming, then glances at what was done.
     case doneClap = "done-clap"
-    /// Reads the number, then scratches its head with a foot.
+    /// Reads the number, then tilts its head.
     case hmm
     /// Glances at the number, at you, and back at the number, wide-eyed.
     case doubleTake = "doubletake"
@@ -75,14 +61,13 @@ enum MascotIntro: String, CaseIterable, Sendable {
     case sleepy
     /// Jolts, its crest standing up, then beams.
     case zap
-    /// Winces and covers its eyes with its wings, then shakes its head.
+    /// Shakes its head and sheds a tear.
     case oops
     /// Fans its face with a wing, panting.
     case hot
     /// Its head goes round, wobbling, then it shakes it off.
     case dizzy
-
-    var url: URL? { Mascot.clip("intro-\(rawValue)") }
+    case unplug, full, bow
 }
 
 /// What Si Jambul does in the peek showing now (`IslandModel.mascotPhase`).
@@ -233,8 +218,9 @@ struct MascotPeekContent: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            MascotPlayer(intro: intro, phase: phase)
+            LivingBird(scene: .peek(intro), phase: phase)
                 .frame(width: IslandLayout.mascotSize.width, height: IslandLayout.mascotSize.height)
+                .offset(y: IslandLayout.mascotFootInset)
                 .padding(.leading, IslandLayout.mascotInset)
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
@@ -254,168 +240,5 @@ struct MascotPeekContent: View {
             .padding(.top, notch.size.height)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-    }
-}
-
-/// Plays Si Jambul's clips as `phase` says: `intro` as the peek comes out, then the shared rest clip over and over while
-/// the peek stays, the duck as its time runs out, and the rest pose, still, once the peek outlives its time under the
-/// pointer. Muted, it never keeps the display awake, and it holds still while nobody can see the island.
-struct MascotPlayer: NSViewRepresentable {
-    let intro: MascotIntro
-    let phase: MascotPhase
-    @Environment(\.islandIsVisible) private var isVisible
-
-    func makeNSView(context: Context) -> MascotPlayerView {
-        MascotPlayerView(intro: intro)
-    }
-
-    func updateNSView(_ view: MascotPlayerView, context: Context) {
-        view.isVisible = isVisible
-        view.phase = phase
-    }
-
-    static func dismantleNSView(_ view: MascotPlayerView, coordinator: ()) {
-        view.stop()
-    }
-}
-
-/// Two players, each in its own layer: one plays the moment's clip and then loops the rest clip (`AVPlayerLooper`), and
-/// the other holds the duck at its first frame, which is the rest pose, ready from the start.
-/// - Leaving fades the duck's layer in over the loop's and plays the duck at once, rather than when a rest loop ends.
-///   The loop can be a little off the rest pose, mid-breath or mid-blink, so the fade takes a few frames
-///   (`Motion.Mascot.handover`) rather than cut over in one.
-/// - Holding shows the duck's first frame, still: from the loop by swapping the layers, and from the duck by playing it
-///   back to its start, so a bird that had started to duck comes back up.
-final class MascotPlayerView: NSView {
-    private let loopPlayer = AVQueuePlayer()
-    private let duckPlayer = AVPlayer()
-    private let loopLayer = AVPlayerLayer()
-    private let duckLayer = AVPlayerLayer()
-    private var looper: AVPlayerLooper?
-    /// Whether the duck's layer shows, rather than the loop's; for tests too.
-    private(set) var showsDuck = false
-
-    var phase = MascotPhase.playing {
-        didSet {
-            guard phase != oldValue else { return }
-            switch phase {
-            case .playing: break
-            case .leaving: leave()
-            case .holding: hold()
-            }
-        }
-    }
-
-    var isVisible = true {
-        didSet { if isVisible != oldValue { follow() } }
-    }
-
-    /// Whether each player plays, for tests.
-    var isLooping: Bool { loopPlayer.rate != 0 }
-    var isDucking: Bool { duckPlayer.rate != 0 }
-    /// Whether the loop's layer still shows, under the duck's as it fades in; for tests.
-    var showsLoop: Bool { loopLayer.opacity > 0 }
-
-    init(intro: MascotIntro) {
-        super.init(frame: .zero)
-        wantsLayer = true
-        for (player, layer) in [(loopPlayer as AVPlayer, loopLayer), (duckPlayer, duckLayer)] {
-            player.isMuted = true
-            player.allowsExternalPlayback = false
-            player.preventsDisplaySleepDuringVideoPlayback = false
-            layer.player = player
-            layer.videoGravity = .resizeAspect
-            layer.pixelBufferAttributes = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-            self.layer?.addSublayer(layer)
-        }
-        // Drawn from the start, so its first frame is ready the moment the bird leaves.
-        duckLayer.opacity = 0
-        guard let intro = intro.url, let rest = Mascot.rest, let duck = Mascot.duck else { return }
-        loopPlayer.insert(AVPlayerItem(url: intro), after: nil)
-        looper = AVPlayerLooper(player: loopPlayer, templateItem: AVPlayerItem(url: rest), timeRange: .invalid,
-                                existingItemsOrdering: .loopingItemsFollowExistingItems)
-        duckPlayer.replaceCurrentItem(with: AVPlayerItem(url: duck))
-        loopPlayer.play()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        loopLayer.frame = bounds
-        duckLayer.frame = bounds
-        CATransaction.commit()
-    }
-
-    /// Lets the players go, as the peek leaves.
-    func stop() {
-        looper?.disableLooping()
-        looper = nil
-        loopPlayer.pause()
-        duckPlayer.pause()
-        loopPlayer.removeAllItems()
-        duckPlayer.replaceCurrentItem(with: nil)
-    }
-
-    private func leave() {
-        showDuck()
-        follow()
-    }
-
-    private func hold() {
-        guard showsDuck else {
-            // The duck's first frame is the rest pose: shown still, the loop stops for good.
-            showDuck()
-            return
-        }
-        if isVisible, duckPlayer.currentItem?.canPlayReverse == true {
-            // Played back to its start, where it stops.
-            duckPlayer.rate = -1
-        } else {
-            duckPlayer.pause()
-            duckPlayer.seek(to: .zero)
-        }
-    }
-
-    private func showDuck() {
-        guard !showsDuck else { return }
-        showsDuck = true
-        loopPlayer.pause()
-        // Covered from now on; its last loop empties the queue, which nobody sees.
-        looper?.disableLooping()
-        // The duck fades in on top, over the loop held where it stopped, so the bird stays whole throughout; the loop
-        // goes once it's covered.
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(Motion.Mascot.handover)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .linear))
-        CATransaction.setCompletionBlock { [loopLayer] in
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            loopLayer.opacity = 0
-            CATransaction.commit()
-        }
-        duckLayer.opacity = 1
-        CATransaction.commit()
-    }
-
-    /// Plays what shows while someone can see the island, and holds it otherwise. Out of sight while backing up, the
-    /// bird goes straight to its rest pose.
-    private func follow() {
-        guard isVisible else {
-            loopPlayer.pause()
-            duckPlayer.pause()
-            if phase == .holding { duckPlayer.seek(to: .zero) }
-            return
-        }
-        switch phase {
-        case .playing: loopPlayer.play()
-        case .leaving: duckPlayer.play()
-        case .holding: break
-        }
     }
 }

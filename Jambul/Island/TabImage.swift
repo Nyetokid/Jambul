@@ -6,7 +6,7 @@ import SwiftUI
 struct TabImage: View {
     enum Art: String, CaseIterable {
         case homeMorning = "HomeMorning@2x", homeDay = "HomeDay@2x", homeSunset = "HomeSunset@2x", homeNight = "HomeNight@2x"
-        case perched = "Perched@2x", crouching = "Crouching@2x", hopping = "Hopping@2x"
+        case plumage = "Plumage@2x"
         case daybreak = "Daybreak@1x", nightSky = "NightSky@1x", lakeshore = "Lakeshore@2x", ripple = "Ripple@2x"
         case sleepingMoon = "SleepingMoon@2x", wakingSun = "WakingSun@2x"
         case timerValley = "TimerValley@2x", timerBalloon = "TimerBalloon@2x"
@@ -16,8 +16,10 @@ struct TabImage: View {
 
         var scale: CGFloat { rawValue.hasSuffix("@2x") ? 2 : 1 }
 
+        var url: URL? { Bundle.main.url(forResource: rawValue, withExtension: "png") }
+
         func load() -> CGImage? {
-            guard let url = Bundle.main.url(forResource: rawValue, withExtension: "png"),
+            guard let url,
                   let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
             return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         }

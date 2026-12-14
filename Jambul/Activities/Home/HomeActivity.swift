@@ -132,9 +132,8 @@ struct HomeCover: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if showsMascot {
-                HomeBird()
-                    .padding(.trailing, 75 - IslandLayout.expandedContentInset)
-                    .padding(.bottom, 32 - IslandLayout.expandedContentBottomInset)
+                HomeBird(light: light)
+                    .padding(.trailing, 3)
             }
         }
     }
@@ -201,42 +200,28 @@ private struct HomeBattery: View {
     }
 }
 
-/// Three stills, not a video player. The hit area stays on the fence throughout the hop.
+/// The fence, not the moving head, defines where Si Jambul can see the pointer.
 private struct HomeBird: View {
+    let light: HomeLight
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandIsVisible) private var isVisible
-    @State private var hop: ContinuousClock.Instant?
+    @State private var attention = BirdAttention()
 
     var body: some View {
-        Group {
-            if reduceMotion || !isVisible {
-                TabImage(.perched).resizable()
-            } else {
-                KeyframeAnimator(initialValue: 1.0, trigger: hop) { progress in
-                    let pose = Motion.HomeHop(at: progress)
-                    image(for: pose).resizable()
-                        .scaleEffect(x: 1, y: pose.stretch, anchor: .bottom)
-                        .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
-                        .offset(y: -pose.lift)
-                } keyframes: { _ in
-                    MoveKeyframe(0)
-                    LinearKeyframe(1, duration: Motion.HomeHop.duration)
+        LivingBird(scene: .home(light), attention: attention)
+            .frame(width: 80, height: 80)
+            .padding(.horizontal, 36).padding(.top, 7).padding(.bottom, 13)
+            .contentShape(.rect)
+            .onContinuousHover { phase in
+                guard isVisible, !reduceMotion else { return }
+                switch phase {
+                case .active(let point): attention = BirdAttention(onFence: point)
+                case .ended: attention = BirdAttention()
                 }
             }
-        }
-        .frame(width: 80, height: 80)
-        .contentShape(.rect)
-        .onHover { inside in
-            if inside && !reduceMotion && isVisible { hop = Motion.HomeHop.trigger(after: hop, at: .now) }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func image(for hop: Motion.HomeHop) -> TabImage {
-        switch hop.pose {
-        case .rest: TabImage(.perched)
-        case .crouch: TabImage(.crouching)
-        case .airborne: TabImage(.hopping)
-        }
+            .onChange(of: isVisible && !reduceMotion) { _, active in
+                if !active { attention = BirdAttention() }
+            }
+            .accessibilityHidden(true)
     }
 }

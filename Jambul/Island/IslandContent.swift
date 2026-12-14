@@ -104,6 +104,8 @@ struct PeekLines: View {
                     title
                         .font(.system(size: 13, weight: .semibold))
                 }
+                // Only keep the title whole when both parts were measured to fit on this line.
+                .fixedSize(horizontal: besideMascot && lines.detail != nil, vertical: false)
                 Spacer(minLength: Self.minimumGap)
                 if let detail = lines.detail {
                     Text(detail)

@@ -111,11 +111,10 @@ struct IslandLayout {
     /// A peek with Si Jambul is this much taller than the notch: room for the bird above the island's edge, and for two
     /// lines beside it.
     static let mascotPeekRoom: CGFloat = 64
-    /// The bird's clip, which stands on the island's bottom edge.
-    static let mascotSize = CGSize(width: 80, height: 96)
-    /// From the peek's left side to the bird's clip, and to the lines beside it, which start where the clip ends: the
-    /// bird's wing reaches about 99 pt as it waves or points at them.
-    static let mascotInset: CGFloat = 26
+    /// The feet sit above the drawing's bottom. Leave the crest clear of the camera and the wing clear of the title.
+    static let mascotSize = CGSize(width: 76, height: 76)
+    static let mascotFootInset: CGFloat = 5
+    static let mascotInset: CGFloat = 20.5
     static let mascotTextInset: CGFloat = 106
     /// The room for the lines beside the bird in the narrowest peek.
     static let mascotLinesRoom = peekWidth - mascotTextInset - peekInset
