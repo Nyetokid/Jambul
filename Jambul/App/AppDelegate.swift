@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var agent = AgentActivity(activities: activities)
     private var agentSocket: InputSocket?
     private var liveSocket: InputSocket?
+    private let commandProblems = CommandProblemMenu()
     private var appliedAgentProviders: Set<UsageProvider>?
     private lazy var sessionRelay = SessionRelay(executable: Self.supportFolder.appending(path: "session-relay"),
                                                  socketPath: agentHooks.socketPath)
@@ -139,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Also here for while the island is hidden for a full-screen app.
         menu.addItem(withTitle: String(localized: "Keep Awake"), action: #selector(toggleKeepAwake), keyEquivalent: "")
             .target = self
+        menu.addItem(commandProblems.item)
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
             .target = self
@@ -591,6 +593,7 @@ extension AppDelegate: NSMenuDelegate {
     /// turned off with `defaults write`.
     func menuNeedsUpdate(_ menu: NSMenu) {
         showNewerVersion()
+        commandProblems.update(activities.commands)
     }
 }
 
@@ -606,9 +609,8 @@ extension AppDelegate: NSMenuItemValidation {
 
 extension ActivityCenter {
     /// Registers Jambul's own activities, for the app, its previews and its tests alike. The order they register in is
-    /// the order of the open island's tabs and of the cards on Home: Home first, where the island opens as Jambul
-    /// starts, then the usage limits, coding sessions, Keep Awake, the timer, System and the battery. The battery has
-    /// no tab, and System no card on Home. Between live activities of the same priority, the one registered first also
+    /// the order of the open island's tabs, with Home first. The battery has no tab; Home shows its charge.
+    /// Between live activities of the same priority, the one registered first also
     /// takes the right beside the notch.
     func registerJambulsActivities(home: HomeActivity, usage: UsageActivity, agent: AgentActivity,
                                    keepAwake: KeepAwakeActivity, timer: TimerActivity, system: SystemActivity,

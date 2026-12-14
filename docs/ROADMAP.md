@@ -17,16 +17,17 @@ Where Jambul is and where it's heading. Plans change as we learn; open an issue 
 
 ## Done
 - **The island:** a living island around the notch, which opens on hover and click, with haptics and Reduce Motion support. It works next to full-screen apps without covering them, and on screens without a notch.
-- **Timer:** 1 to 60 minutes from round quick starts, on a dial whose orange slice shrinks like a kitchen timer's, with the time left beside the notch. It can get +1 minute, be paused or be cancelled. When it ends there's a peek, a sound and haptic taps, even if the screen was locked or the Mac asleep.
+- **Timer:** 1 to 60 minutes from round quick starts, with a hot air balloon that descends as time runs out. A small dial and the time left sit beside the notch. It can get +1 minute, be paused or be cancelled. When it ends there's a peek, a sound and haptic taps, even if the screen was locked or the Mac asleep.
 - **Battery:** peeks when the charger is plugged in or out and when the battery is full, plus low-battery warnings at 20% and 5% that wait until someone can see them.
 - **Keep Awake:** keeps the display on until it's turned off, for long downloads, builds or agents. A pair of eyes opens, blinks and falls asleep with it, and how long it has been on shows beside the notch. It turns itself off at 20% battery, or at 5% if it was turned on below that.
-- **Live Activities:** terminal commands beside the notch, with elapsed time, optional progress from scripts and Keep Awake until the last command finishes.
+- **Live Activities:** terminal commands beside the notch, with elapsed time and Keep Awake until the last command finishes. Hover over a command to see a train cross a bridge as the script reports progress. The controls disappear when you leave, without taking a tab.
 - **Several activities at once:** the most important keeps the right of the compact island, and the others take turns on its left.
 - **Tabs:** the open island shows one feature per tab, split between the two sides of the camera, with one color per feature. In full screen the day and time show below the camera.
-- **Home:** the first tab, with cards for usage, sessions, Keep Awake, the timer and the battery, where the island opens as Jambul starts. After that it opens on the tab you looked at last.
+- **Home:** a greeting from Si Jambul, a landscape that changes through the day, battery charge and a shortcut to a waiting session or running command. The island opens here first, then on the tab you looked at last.
 - **System:** a tab with the Mac's temperature, memory, CPU load and free disk space, read only while it's open, and peeks when the Mac runs hot, works hard for ten minutes, or runs out of memory, naming the app using the most. Heat and memory come from macOS's own thermal state and memory pressure.
 - **Usage limits:** Claude and Codex limits in a tab, with peeks at 80% and 95%, when a limit runs out and when it's back. Jambul gets the numbers from Claude Code's status line and the Codex CLI. Automatic Antigravity usage checks are paused.
 - **Coding sessions.** Claude Code, Codex CLI and Antigravity CLI share a Sessions tab and an indicator beside the notch. Peeks show confirmed requests and turn results, and Keep Awake can stay on until the monitored sessions finish.
+- **Illustrated tabs:** a sailboat rises with usage, a radio tower signals when a session needs you, and a mountain turns into a volcano when the Mac runs hot.
 - **Motion:** as the island opens, the glyph beside the notch travels to its place in it, and back as it closes. Numbers roll as they change.
 - **Si Jambul:** a crested bird in 3D peeks over the island with every peek, with a move for each kind of news and three that take turns when a session finishes, at most once in ten minutes for each kind, and not with Reduce Motion.
 - **Its own look:** an icon of a crested bird whose eye is the island, in the menu bar and in Finder, and symbols of Jambul's own for the AI tools instead of their logos: C for Claude, `>_` for Codex and A for Antigravity.

@@ -59,7 +59,7 @@ struct PeekContent: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 10) {
-                PeekIcon(peek: peek)
+                if peek.isCommandArrival { CommandTrain() } else { PeekIcon(peek: peek) }
                 PeekLines(peek: peek)
             }
             if let progress = peek.progress {
@@ -246,7 +246,7 @@ private struct PeekEyes: View {
     @State private var asleep = false
 
     var body: some View {
-        KeepAwakeEyes(size: .card, isOpen: !asleep, closing: closing, tint: tint, lidColor: tint.opacity(0.7),
+        KeepAwakeEyes(size: .peek, isOpen: !asleep, closing: closing, tint: tint, lidColor: tint.opacity(0.7),
                       keepsTheBeat: false)
             .accessibilityHidden(true)
             .task {
@@ -478,7 +478,7 @@ struct PeekProgress: View {
 
 /// The open island: the tabs on both sides of the camera, the day and time right below it while a full-screen app
 /// hides the menu bar's, and below that the chosen activity's tab. One activity at a time, so two never mix on one
-/// screen; Home, the first tab, sums them all up.
+/// screen; Home, the first tab, shows the time of day at Si Jambul's house.
 struct ExpandedContent: View {
     let model: IslandModel
 
@@ -505,13 +505,17 @@ struct ExpandedContent: View {
             // Centered in what is left below the notch. Each tab is a row centered on its glyph, so the glyph sits in
             // the same place on every tab, however tall the text beside it.
             ZStack {
-                if let tab = tabs.first(where: { $0.id == model.selectedTab }) {
+                if let commands = model.commandPage {
+                    commands.page
+                        .transition(Motion.tabContentTransition(arrivingFrom: .trailing))
+                } else if let tab = tabs.first(where: { $0.id == model.selectedTab }) {
                     tab.anyTab
                         .id(tab.id)
                         .transition(Motion.tabContentTransition(arrivingFrom: model.tabArrivesFrom))
                 }
             }
-            .environment(\.selectIslandTab, SelectTabAction { model.selectTab($0, replacingWhatWasClicked: true) })
+            .environment(\.selectIslandTab, SelectTabAction { model.selectFromHome($0) })
+            .environment(\.showsHomeMascot, model.showsMascot)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.top, notch.size.height + IslandLayout.expandedContentTopGap
                      + (showsClock ? IslandLayout.clockRowHeight : 0))

@@ -239,6 +239,9 @@ struct MascotPeekContent: View {
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
                 PeekLines(peek: peek, besideMascot: true)
+                if peek.isCommandArrival {
+                    CommandTrain().frame(maxWidth: .infinity, alignment: .trailing)
+                }
                 if let progress = peek.progress {
                     PeekProgress(fraction: progress, tint: peek.tint, drains: peek.motion == .bounce)
                 }

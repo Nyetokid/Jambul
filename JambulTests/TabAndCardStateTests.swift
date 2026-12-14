@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 @testable import Jambul
 
-/// What a tab's symbol and a card on Home say about their activity: color for something going on, dim for nothing.
+/// Tab colors and the layout of the illustrated cards.
 @MainActor
 final class TabAndCardStateTests {
     private let activities = ActivityCenter()
@@ -39,23 +39,6 @@ final class TabAndCardStateTests {
         #expect(usage(claude: 0.95).tabTint == .red)
     }
 
-    @Test func aCardWithNothingGoingOnIsQuiet() {
-        let timer = TimerActivity(activities: activities, keepsMacAwake: false)
-        #expect(timer.homeCardIsQuiet)
-        timer.start(.seconds(300))
-        #expect(!timer.homeCardIsQuiet)
-        timer.stop()
-        #expect(BatteryActivity(activities: activities).homeCardIsQuiet == false)
-
-        let defaults = UserDefaults(suiteName: "JambulTests.TabAndCardState")!
-        defaults.removePersistentDomain(forName: "JambulTests.TabAndCardState")
-        let keepAwake = KeepAwakeActivity(activities: activities, defaults: defaults, bootSession: nil, holdsScreen: false)
-        #expect(keepAwake.homeCardIsQuiet)
-        keepAwake.start()
-        #expect(!keepAwake.homeCardIsQuiet)
-        keepAwake.stop()
-    }
-
     /// A limit that has run out reads "100%", wider than any number before it. Its percent sign stays on the line, so the
     /// tab is as tall as with the limit at 99%.
     @Test(arguments: [1, 2, 3])
@@ -87,6 +70,35 @@ final class TabAndCardStateTests {
         }
         let usual = height("wk")
         for label in ["30d", "90m", "150m"] { #expect(height(label) == usual) }
+    }
+
+    /// Text before the glass Connect button must remain visible, including when no provider is connected.
+    @Test(arguments: [true, false])
+    func theConnectButtonLeavesItsLabelVisible(usage: Bool) async throws {
+        let limits = UsageActivity(activities: activities)
+        limits.enabled = [.claude, .codex]
+        limits.needsConnecting = [.claude]
+        let sessions = AgentActivity(activities: activities)
+        let tab = usage ? limits.anyTab : sessions.anyTab
+        let panel = IslandPanel(contentRect: CGRect(x: -20_000, y: -20_000, width: 408, height: 100))
+        let host = NSHostingView(rootView: tab.frame(width: 408, height: 100).foregroundStyle(.white)
+            .background(.black).environment(\.colorScheme, .dark))
+        panel.contentView = host
+        panel.orderFrontRegardless()
+        defer { panel.orderOut(nil) }
+        try await Task.sleep(for: .milliseconds(300))
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let scale = bitmap.pixelsWide / 408
+        let columns = usage ? 32..<99 : 75..<242
+        var white = 0
+        for x in columns {
+            for y in (usage ? 10..<28 : 41..<59) {
+                guard let c = bitmap.colorAt(x: x * scale, y: y * scale)?.usingColorSpace(.sRGB) else { continue }
+                if min(c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent) > 0.7 { white += 1 }
+            }
+        }
+        #expect(white > 10)
     }
 
     /// The working ring should draw around the symbol without shifting the text beside it.

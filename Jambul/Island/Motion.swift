@@ -156,11 +156,10 @@ enum Motion {
     /// The glyph that flew giving way to the one that belongs there, which can be drawn differently.
     static let glyphLanding: Animation = .easeOut(duration: 0.12)
 
-    /// The timer's dial winding its slice to a length under the pointer, to the time left as a countdown starts or gets
-    /// another minute, and back to empty as it stops. Second by second the slice moves without animation.
-    static var dialWind: Animation {
-        reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.55, bounce: 0.25)
-    }
+    /// Sunrise and balloon takeoff. The countdown's own ticks never start a spring.
+    static let landscapeLift: Animation = .spring(duration: 0.5, bounce: 0.12)
+    /// Move between reported percentages without overshooting the end of the bridge.
+    static let trainTravel: Animation = .timingCurve(0.27, 0.68, 0.39, 1, duration: 0.55)
 
     /// The bell on "Timer done" waits for the peek to come out of its blur before it rings.
     static let timerRingAfter: Duration = .milliseconds(300)
@@ -222,7 +221,43 @@ enum Motion {
         static let workingStepAngle: Double = 36
     }
 
-    /// Si Jambul. The bird's motion is in its clips (`Mascot`); the island only needs to know how long it takes to duck.
+    /// The bird on Home dips, leaves its perch, then settles on the same spot.
+    struct HomeHop {
+        static let duration: TimeInterval = 0.58
+
+        /// Keep the trigger unchanged if the pointer returns before the bird lands.
+        static func trigger(after previous: ContinuousClock.Instant?,
+                            at now: ContinuousClock.Instant) -> ContinuousClock.Instant {
+            if let previous, now - previous < .seconds(duration) { return previous }
+            return now
+        }
+
+        enum Pose { case rest, crouch, airborne }
+        var pose = Pose.rest
+        var lift: CGFloat = 0
+        var tilt: Double = 0
+        var stretch: CGFloat = 1
+
+        init(at progress: Double) {
+            switch progress {
+            case 0..<0.10:
+                stretch = 1 - progress * 1.8
+            case 0.10..<0.22:
+                pose = .crouch
+                stretch = 1 + (progress - 0.10) * 1.6
+            case 0.22..<0.82:
+                pose = .airborne
+                let height = sin((progress - 0.22) / 0.60 * .pi)
+                lift = 10 * height
+                tilt = -7 * height
+            case 0.82..<1:
+                stretch = 1 - 0.10 * sin((progress - 0.82) / 0.18 * .pi)
+            default: break
+            }
+        }
+    }
+
+    /// The bird's peek motion is in its clips (`Mascot`); the island only needs to know how long it takes to duck.
     enum Mascot {
         /// The duck clip, 23 frames at 60 fps: the bird starts it this long before its peek closes.
         static let duck: Duration = .milliseconds(383)
@@ -232,9 +267,12 @@ enum Motion {
         static let handover: TimeInterval = 0.1
     }
 
-    /// Coding sessions: a finished turn's badge, a failed turn's peek shaking its head, and a working session's ring in
-    /// the open island.
+    /// Coding sessions: the tower signal and the badges in completion peeks.
     enum Agent {
+        /// A single transmission when a session starts waiting for an answer.
+        static let signal: Animation = .easeOut(duration: 0.48)
+        @MainActor static var signalSpread: AnyTransition { .scale(scale: 0.55).combined(with: .opacity) }
+
         /// A finished turn's badge, as the peek comes out of its blur: the logo settles in, the ring around it closes
         /// from where the working ring's arc ends, the check pops onto the ring and draws itself, and one ripple spreads
         /// from the ring as it lands. About a second; nothing moves after.
@@ -242,7 +280,7 @@ enum Motion {
             .spring(duration: 0.5, bounce: 0.35).delay(0.1 + 0.07 * Double(index))
         }
         static let logoFrom: CGFloat = 0.6
-        /// The working ring's arc (`AgentStatusCircle`), where the closing ring starts.
+        /// How much of the ring is already drawn as the completion peek appears.
         static let ringFrom: CGFloat = 0.3
         static let ringClose: Animation = .easeInOut(duration: 0.5).delay(0.18)
         static let checkPop: Animation = .spring(duration: 0.4, bounce: 0.45).delay(0.6)
@@ -254,8 +292,5 @@ enum Motion {
         static let shakeAfter: Duration = .milliseconds(350)
         static let shake: Animation = .spring(duration: 0.12, bounce: 0.2)
         static let shakeOffsets: [Double] = [0, -5, 5, -3, 3, 0]
-        /// The ring of a working session turning an eighth on each beat (`Usage.untilNextBeat`), and only while the
-        /// open island shows it. Nothing moves in between.
-        static let workingStepAngle: Double = 45
     }
 }

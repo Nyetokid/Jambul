@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension View {
+    /// The landscape runs to the island's lower right edge without taking room from the controls.
+    func tabLandscape<Scene: View>(@ViewBuilder _ scene: () -> Scene) -> some View {
+        background(alignment: .bottomTrailing) {
+            scene().fixedSize()
+                .offset(x: IslandLayout.expandedContentInset, y: IslandLayout.expandedContentBottomInset)
+        }
+    }
+}
+
 /// Size and corner radii of the island for each presentation.
 struct IslandLayout {
     /// The open island, the same on every tab so it never grows or shrinks under the pointer as tabs change.
@@ -45,17 +55,12 @@ struct IslandLayout {
         ((count + 1) / 2, count / 2)
     }
 
-    /// The timer's dial on its tab: as tall as the room below the notch allows, with an even margin above and below.
-    static let tabDialSize: CGFloat = 84
-    /// The timer's countdown on its tab, and a smaller one from an hour up: "9:59:59" is 178 pt wide in the larger,
-    /// more than the 160 pt beside the dial and the controls (measured).
-    static let tabCountdownFont = Font.system(size: 44, weight: .semibold, design: .rounded)
-    static let tabLongCountdownFont = Font.system(size: 36, weight: .semibold, design: .rounded)
+    static let tabCountdownFont = Font.system(size: 31, weight: .semibold, design: .rounded)
     /// A one-row tab's name and the line under it.
     static let tabTitleFont = Font.system(size: 15, weight: .semibold)
     static let tabDetailFont = Font.system(size: 12, weight: .medium)
     /// A large number in the name's place, like how long Keep Awake has been on.
-    static let tabHeadlineFont = Font.system(size: 30, weight: .semibold, design: .rounded)
+    static let tabHeadlineFont = Font.system(size: 27, weight: .semibold, design: .rounded)
 
     /// Each tab's button beside the notch, and the highlight behind the chosen one, as wide as it gets
     /// (`tabButtonWidth`).

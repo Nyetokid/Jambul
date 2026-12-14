@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The open island's first tab, the one it opens on as Jambul starts: a card for each activity that has one, saying what
-/// it is doing now. A click on a card opens that activity's tab. Home never comes beside the notch.
+/// The first tab, with a greeting and at most one shortcut.
 @MainActor
 @Observable
 final class HomeActivity: IslandActivity {
@@ -10,7 +9,6 @@ final class HomeActivity: IslandActivity {
     var isLive: Bool { false }
     var tabSymbol: String { "house.fill" }
 
-    /// Weak, since the center holds its activities.
     @ObservationIgnored private weak var activities: ActivityCenter?
 
     init(activities: ActivityCenter) {
@@ -22,139 +20,223 @@ final class HomeActivity: IslandActivity {
     var tab: some View { HomeTab(center: activities) }
 }
 
-/// One card for each activity that has one, side by side and all one size, in the order Jambul registers them. A click
-/// on a card opens that activity's tab, as a click on the tab's own button does; the battery has no tab to open.
+/// The sky follows the Mac's local clock. Midnight changes the date even though it stays dark.
+enum HomeLight: Int, CaseIterable {
+    case morning = 5, afternoon = 12, evening = 17, night = 20
+
+    static func at(_ date: Date, calendar: Calendar) -> Self {
+        let hour = calendar.component(.hour, from: date)
+        return allCases.last { $0.rawValue <= hour } ?? .night
+    }
+
+    var greeting: LocalizedStringKey {
+        switch self {
+        case .morning: "Good morning"
+        case .afternoon: "Good afternoon"
+        case .evening, .night: "Good evening"
+        }
+    }
+
+    var accent: Color {
+        switch self {
+        case .morning: Color(red: 1, green: 0.84, blue: 0.65)
+        case .afternoon: Color(red: 0.59, green: 0.90, blue: 1)
+        case .evening: Color(red: 1, green: 0.71, blue: 0.59)
+        case .night: Color(red: 0.75, green: 0.74, blue: 1)
+        }
+    }
+
+    var landscape: TabImage {
+        switch self {
+        case .morning: TabImage(.homeMorning)
+        case .afternoon: TabImage(.homeDay)
+        case .evening: TabImage(.homeSunset)
+        case .night: TabImage(.homeNight)
+        }
+    }
+}
+
+struct HomeSchedule: TimelineSchedule {
+    let calendar: Calendar
+
+    func entries(from startDate: Date, mode: Mode) -> some Sequence<Date> {
+        sequence(first: startDate) { date in
+            let hour = calendar.component(.hour, from: date)
+            let nextHour = HomeLight.allCases.first { $0.rawValue > hour }?.rawValue ?? 0
+            let components = DateComponents(hour: nextHour, minute: 0, second: 0)
+            guard let next = calendar.nextDate(after: date, matching: components, matchingPolicy: .nextTime) else {
+                return nil
+            }
+            // A rollback can repeat midnight. Calendar's day interval spans both midnights, so compare the dates shown.
+            if let change = calendar.timeZone.nextDaylightSavingTimeTransition(after: date), date < change, change < next,
+               calendar.component(.day, from: date) != calendar.component(.day, from: change)
+                || HomeLight.at(date, calendar: calendar) != HomeLight.at(change, calendar: calendar) {
+                return change
+            }
+            return next
+        }
+    }
+}
+
 struct HomeTab: View {
+    let center: ActivityCenter?
+    @Environment(\.calendar) private var calendar
+    @Environment(\.islandIsVisible) private var isVisible
+
+    var body: some View {
+        let usage = center?.activities.first { $0 is UsageActivity } as? UsageActivity
+        Group {
+            if isVisible {
+                TimelineView(HomeSchedule(calendar: calendar)) { context in
+                    HomeCover(center: center, date: context.date)
+                }
+            } else {
+                HomeCover(center: center, date: .now)
+            }
+        }
+        .onChange(of: usage?.enabled.isEmpty == false, initial: true) { _, enabled in
+            if enabled { usage?.tabDidAppear() }
+        }
+    }
+}
+
+struct HomeCover: View {
+    let center: ActivityCenter?
+    let date: Date
+    @Environment(\.calendar) private var calendar
+    @Environment(\.showsHomeMascot) private var showsMascot
+
+    var body: some View {
+        let light = HomeLight.at(date, calendar: calendar)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(date, format: .dateTime.weekday(.wide).day().month(.wide))
+                .font(IslandLayout.tabDetailFont)
+                .foregroundStyle(light.accent)
+                .minimumScaleFactor(0.78)
+            Text(light.greeting)
+                .font(.system(size: 26, weight: .semibold))
+                .minimumScaleFactor(0.8)
+            HomeStatus(center: center)
+        }
+        .foregroundStyle(.white)
+        .lineLimit(1)
+        .frame(width: 238, alignment: .leading)
+        .padding(.leading, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .tabLandscape {
+            light.landscape
+                .contentTransition(.opacity)
+                .animation(Motion.tabStateChange, value: light)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if showsMascot {
+                HomeBird()
+                    .padding(.trailing, 75 - IslandLayout.expandedContentInset)
+                    .padding(.bottom, 32 - IslandLayout.expandedContentBottomInset)
+            }
+        }
+    }
+}
+
+/// A request takes precedence over progress. Neither changes the selected tab until clicked.
+struct HomeStatus: View {
     let center: ActivityCenter?
     @Environment(\.selectIslandTab) private var selectTab
 
     var body: some View {
-        let activities = center?.activities ?? []
-        VStack(spacing: 4) {
-            cards(activities.filter(\.showsHomeCard))
-            // A command name needs more room than a sixth card would leave it.
-            if let commands = activities.first(where: { $0 is CommandActivity }) as? CommandActivity,
-               let run = commands.current {
+        let battery = center?.activities.first { $0 is BatteryActivity } as? BatteryActivity
+        let agent = center?.activities.first { $0 is AgentActivity } as? AgentActivity
+        let request = agent?.isConnected == true ? agent?.liveSession : nil
+        HStack(spacing: 7) {
+            if let power = battery?.reading {
+                HomeBattery(power: power).fixedSize()
+                Text(verbatim: "·").foregroundStyle(.secondary)
+            }
+            if let agent, let session = request, session.needsYou {
+                Button {
+                    agent.sessionPage = 0
+                    selectTab(agent.id)
+                } label: {
+                    HStack(spacing: 4) {
+                        ProviderSymbol(provider: session.provider, size: 12)
+                            .islandGlyph(AgentActivity.glyph(of: session))
+                        Text(verbatim: session.project).truncationMode(.middle)
+                        Text("needs you").fixedSize()
+                        Image(systemName: "chevron.right").font(.caption2)
+                    }
+                    .foregroundStyle(.yellow)
+                    .frame(height: 22)
+                    .contentShape(.rect)
+                }
+                .help(session.project)
+            } else if let commands = center?.commands, let run = commands.current {
                 Button { selectTab(commands.id) } label: {
                     CommandSummary(activity: commands, run: run)
                 }
-                .buttonStyle(.plain)
+            } else if let power = battery?.reading {
+                Text(power.isOnExternalPower ? "Plugged in" : "On battery")
+                    .foregroundStyle(.white.opacity(0.76))
             }
         }
+        .font(IslandLayout.tabDetailFont)
+        .buttonStyle(.plain)
     }
+}
 
-    private func cards(_ activities: [any IslandActivity]) -> some View {
-        HStack(spacing: HomeCardStyle.spacing) {
-            ForEach(activities, id: \.id) { activity in
-                if activity.hasTab {
-                    Button { selectTab(activity.id) } label: {
-                        activity.anyHomeCard
-                    }
-                    .buttonStyle(HomeCardButtonStyle(isQuiet: activity.homeCardIsQuiet))
-                } else {
-                    activity.anyHomeCard
-                        .homeCardFrame(fill: HomeCardStyle.fill)
+private struct HomeBattery: View {
+    let power: PowerState
+
+    var body: some View {
+        let low = power.percent <= (BatteryActivity.lowLevels.max() ?? 0)
+        HStack(spacing: 5) {
+            Image(systemName: power.isOnExternalPower ? "battery.100.bolt" : BatteryActivity.symbol(for: power.percent))
+            RollingNumber((Double(power.percent) / 100).formatted(.percent), value: Double(power.percent), keeping: .leading)
+                .animation(Motion.valueChange, value: power.percent)
+        }
+        .foregroundStyle(power.isOnExternalPower ? Color.green : low ? .red : .white)
+        .frame(height: 22)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Three stills, not a video player. The hit area stays on the fence throughout the hop.
+private struct HomeBird: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandIsVisible) private var isVisible
+    @State private var hop: ContinuousClock.Instant?
+
+    var body: some View {
+        Group {
+            if reduceMotion || !isVisible {
+                TabImage(.perched).resizable()
+            } else {
+                KeyframeAnimator(initialValue: 1.0, trigger: hop) { progress in
+                    let pose = Motion.HomeHop(at: progress)
+                    image(for: pose).resizable()
+                        .scaleEffect(x: 1, y: pose.stretch, anchor: .bottom)
+                        .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
+                        .offset(y: -pose.lift)
+                } keyframes: { _ in
+                    MoveKeyframe(0)
+                    LinearKeyframe(1, duration: Motion.HomeHop.duration)
                 }
             }
         }
-        .frame(maxHeight: HomeCardStyle.height)
-    }
-}
-
-/// What a card on Home holds: the activity's symbol at the top, and at the bottom what it is doing, large, over what it
-/// is. The symbol and the value take the activity's color while it is on, and stay dim while it is off.
-struct HomeCardContent<Glyph: View, Value: View>: View {
-    let label: Text
-    let glyph: Glyph
-    let value: Value
-
-    init(_ label: Text, @ViewBuilder glyph: () -> Glyph, @ViewBuilder value: () -> Value) {
-        self.label = label
-        self.glyph = glyph()
-        self.value = value()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            glyph
-                .font(.system(size: 15, weight: .semibold))
-                .frame(height: HomeCardStyle.glyphHeight, alignment: .leading)
-            Spacer(minLength: 0)
-            value
-                .font(.system(size: 17, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                // On a five-card Home, "10 active" and "Unknown" need a little more room than the labels.
-                .minimumScaleFactor(0.65)
-            // A label that shrinks to fit keeps its line's full height and baseline, so it and the value above it stay
-            // level with the other cards'. Shrunk, it took less height and pushed the value down a few points
-            // (measured).
-            Text(verbatim: " ")
-                .font(HomeCardStyle.labelFont)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .hidden()
-                .overlay(alignment: .leadingFirstTextBaseline) {
-                    label
-                        .font(HomeCardStyle.labelFont)
-                        .foregroundStyle(HomeCardStyle.labelColor)
-                }
+        .frame(width: 80, height: 80)
+        .contentShape(.rect)
+        .onHover { inside in
+            if inside && !reduceMotion && isVisible { hop = Motion.HomeHop.trigger(after: hop, at: .now) }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityHidden(true)
     }
-}
 
-/// The measures every card on Home shares.
-enum HomeCardStyle {
-    /// Below the MacBook Air's notch the room for a tab is 100 pt tall, so a card leaves even margins above and below.
-    static let height: CGFloat = 78
-    static let spacing: CGFloat = 8
-    static let cornerRadius: CGFloat = 16
-    static let padding = EdgeInsets(top: 10, leading: 11, bottom: 10, trailing: 11)
-    static let glyphHeight: CGFloat = 18
-    static let labelFont = Font.system(size: 11, weight: .medium)
-    static let labelColor = Color.white.opacity(0.66)
-    static let offColor = Color.white.opacity(0.76)
-    /// Darken the surface of a quiet card, not its label.
-    static let quietFill = 0.07
-    static let fill = 0.105
-    static let hoveredFill = 0.145
-    static let pressedFill = 0.19
-}
-
-extension View {
-    /// A card's frame on Home: padded, as wide as every other card, on a soft fill.
-    func homeCardFrame(fill: Double) -> some View {
-        padding(HomeCardStyle.padding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(.white.opacity(fill), in: .rect(cornerRadius: HomeCardStyle.cornerRadius, style: .continuous))
-    }
-}
-
-/// A card on Home as a button. The whole card is its hit area, so a click anywhere on it opens the tab rather than
-/// toggling the island; like the island's other controls, it brightens under the pointer and sinks while pressed.
-private struct HomeCardButtonStyle: ButtonStyle {
-    var isQuiet = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        HomeCardButton(configuration: configuration, isQuiet: isQuiet)
-    }
-}
-
-private struct HomeCardButton: View {
-    let configuration: ButtonStyleConfiguration
-    let isQuiet: Bool
-    @State private var isHovered = false
-
-    var body: some View {
-        configuration.label
-            .homeCardFrame(fill: configuration.isPressed ? HomeCardStyle.pressedFill
-                           : isHovered ? HomeCardStyle.hoveredFill
-                           : isQuiet ? HomeCardStyle.quietFill : HomeCardStyle.fill)
-            .contentShape(.rect(cornerRadius: HomeCardStyle.cornerRadius, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .onHover { isHovered = $0 }
-            .animation(Motion.buttonPress, value: configuration.isPressed)
-            .animation(Motion.tabHover, value: isHovered)
+    private func image(for hop: Motion.HomeHop) -> TabImage {
+        switch hop.pose {
+        case .rest: TabImage(.perched)
+        case .crouch: TabImage(.crouching)
+        case .airborne: TabImage(.hopping)
+        }
     }
 }

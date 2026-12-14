@@ -104,6 +104,22 @@ struct PrayerMonthTests {
         }
     }
 
+    @Test func theSkyFollowsTheSelectedCityEvenWhenTheMacIsElsewhere() throws {
+        let now = instant("2026-12-14T10:30:00Z")
+        func events(_ place: PrayerRegion) throws -> [PrayerEvent] {
+            let key = PrayerMonth.Key(region: place, containing: now)
+            let month = try PrayerMonth(data: sample(key), for: key)
+            return try #require(month.events(on: now))
+        }
+        let west = try events(region)
+        let withoutImsak = Array(west.dropFirst())
+        #expect(PrayerSky.at(now, today: west) == .dusk)
+        #expect(PrayerSky.at(now, today: withoutImsak) == .dusk)
+        #expect(PrayerSky.at(now, today: try events(east)) == .night)
+        #expect(PrayerSky.at(instant("2026-12-13T21:55:00Z"), today: withoutImsak) == .dawn)
+        #expect(PrayerSky.at(instant("2026-12-14T05:00:00Z"), today: west) == .day)
+    }
+
     @Test func completeLeapMonthOnly() throws {
         let leap = instant("2028-02-29T12:00:00Z")
         let key = PrayerMonth.Key(region: region, containing: leap)
@@ -483,7 +499,6 @@ final class PrayerIslandTests {
         #expect(await source.requests.isEmpty)
         try await enable()
         #expect(model.tabs.map(\.id) == ["home", "prayer"])
-        #expect(!prayer.hasHomeCard)
         #expect(model.activity?.id == prayer.id)
         #expect(Preferences(defaults: defaults).prayer == preferences.prayer)
         model.clicked()
@@ -508,6 +523,19 @@ final class PrayerIslandTests {
             let schedule = PrayerSchedule(region: region, today: [maghrib], next: nil, recent: maghrib, fasting: fasting)
             #expect(schedule.slotLabel(maghrib) == (fasting ? "Iftar" : "Maghrib"))
         }
+    }
+
+    @Test func aDepartureDoesNotDelayOrSilenceAPrayerReminder() async throws {
+        try await enable()
+        let awake = KeepAwakeActivity(activities: center, defaults: defaults, bootSession: nil, holdsScreen: false)
+        let commands = CommandActivity(activities: center, keepAwake: awake)
+        let id = UUID()
+        commands.receive(id, LiveEvent.start(id: id, title: "Build").line)
+        try await waitUntil { self.model.peek?.isCommandDeparture == true }
+        date += 300
+        prayer.checkTime()
+        #expect(model.peek?.source == PrayerActivity.source)
+        #expect(sounds == 1)
     }
 
     @Test func onlyAnImmediatePeekMakesSound() async throws {

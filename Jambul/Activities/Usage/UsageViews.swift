@@ -4,13 +4,20 @@ extension UsageActivity {
     var compactLeading: some View { EmptyView() }
     var compactTrailing: some View { EmptyView() }
     var tab: some View { UsageTab(activity: self) }
-    var homeCard: some View { UsageHomeCard(activity: self) }
-    /// Nothing to sum up with every subscription turned off.
-    var showsHomeCard: Bool { !enabled.isEmpty }
 
-    /// The color of a bar or a number: the subscription's own while there is room, then yellow, then red.
+    /// The bars and headline agree, including at the two warning levels.
     static func color(for used: Double, provider: UsageProvider) -> Color {
-        used >= 0.95 ? .red : used >= 0.8 ? .yellow : provider.brandColor
+        used >= 0.95 ? .red : used >= 0.8 ? .yellow : provider.waterColor
+    }
+}
+
+private extension UsageProvider {
+    var waterColor: Color {
+        switch self {
+        case .claude: Color(red: 1, green: 0.66, blue: 0.48)
+        case .codex: Color(red: 0.51, green: 0.87, blue: 1)
+        case .antigravity: brandColor
+        }
     }
 }
 
@@ -100,61 +107,14 @@ struct ProviderSymbolShape: Shape {
     }
 }
 
-/// The usage limits' card on Home: each subscription the owner turned on, with its symbol and its fullest limit, yellow
-/// from 80% and red from 95% as on the tab. Three leave no room for the card's name, which gives way to them, as the
-/// tab's large numbers do. One of five cards has no room for "100%" at full size, so a number shrinks to fit rather than
-/// reading "10…". Like the tab, it asks for numbers that are old as it appears.
-private struct UsageHomeCard: View {
-    let activity: UsageActivity
-
-    var body: some View {
-        let now = activity.currentDate
-        let providers = activity.enabled
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(providers, id: \.self) { provider in
-                    HStack(spacing: 6) {
-                        ProviderSymbol(provider: provider, size: 14)
-                        percent(provider, now: now)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                    }
-                }
-            }
-            if providers.count < 3 {
-                Spacer(minLength: 0)
-                Text("Usage")
-                    .font(HomeCardStyle.labelFont)
-                    .foregroundStyle(HomeCardStyle.labelColor)
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .onAppear { activity.tabDidAppear() }
-    }
-
-    @ViewBuilder private func percent(_ provider: UsageProvider, now: Date) -> some View {
-        if let used = activity.readings[provider]?.fullest(at: now)?.used(at: now) {
-            RollingNumber(UsageActivity.percentText(used), value: used, keeping: .leading)
-                .foregroundStyle(used >= 0.8 ? UsageActivity.color(for: used, provider: provider) : .white)
-                .animation(Motion.valueChange, value: UsageActivity.percentText(used))
-        } else {
-            Text(verbatim: "—")
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// One column per subscription the owner turned on: its symbol, its name and when it starts over, its fullest limit in
-/// large type, and a bar for each limit.
+/// One card per subscription, with a bar for each limit. In three columns only the bars carry percentages.
 struct UsageTab: View {
     let activity: UsageActivity
 
     var body: some View {
         let providers = activity.enabled
         // From the top, so a subscription with fewer limits keeps its logo and name in line with the others'.
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 8) {
             if providers.isEmpty {
                 Text("Turn on a subscription in Settings")
                     .font(.system(size: 13, weight: .medium))
@@ -162,7 +122,7 @@ struct UsageTab: View {
                     .frame(maxWidth: .infinity)
             }
             ForEach(Array(providers.enumerated()), id: \.element) { index, provider in
-                UsageColumn(activity: activity, provider: provider, index: index, showsTotal: providers.count < 3)
+                UsageColumn(activity: activity, provider: provider, index: index, count: providers.count)
             }
         }
         .frame(maxWidth: .infinity)
@@ -174,7 +134,8 @@ private struct UsageColumn: View {
     let activity: UsageActivity
     let provider: UsageProvider
     let index: Int
-    let showsTotal: Bool
+    let count: Int
+    private var showsTotal: Bool { count < 3 }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandIsVisible) private var isVisible
     @State private var appeared = false
@@ -188,27 +149,36 @@ private struct UsageColumn: View {
     private var turnsWhileWorking: Bool { provider == .claude && isVisible && !reduceMotion }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 9) {
-                logo
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(provider.displayName)
-                        .font(.system(size: 13, weight: .semibold))
+        let used = fullest?.used(at: now)
+        let largeBoat = count == 1 && used != nil
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        logo
+                        Text(provider.displayName)
+                            .font(.system(size: 14, weight: .semibold))
+                            .minimumScaleFactor(0.8)
+                        if showsTotal, let used {
+                            RollingNumber(UsageActivity.percentText(used), value: used, keeping: .trailing)
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundStyle(UsageActivity.color(for: used, provider: provider))
+                                .monospacedDigit()
+                                .fixedSize()
+                                .animation(Motion.valueChange, value: UsageActivity.percentText(used))
+                                .offset(y: appeared || reduceMotion ? 0 : Motion.Usage.riseFrom)
+                                .opacity(appeared ? 1 : 0)
+                        }
+                    }
                     detail
                 }
                 .lineLimit(1)
-                Spacer(minLength: 4)
-                if showsTotal, let fullest {
-                    let used = fullest.used(at: now)
-                    RollingNumber(UsageActivity.percentText(used), value: used, keeping: .trailing)
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(used >= 0.8 ? UsageActivity.color(for: used, provider: provider) : .white)
-                        .monospacedDigit()
-                        .animation(Motion.valueChange, value: UsageActivity.percentText(used))
-                        .offset(y: appeared || reduceMotion ? 0 : Motion.Usage.riseFrom)
-                        .opacity(appeared ? 1 : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if count == 2, let used {
+                    UsageTide(fraction: used, tint: provider.waterColor, shown: appeared)
                 }
             }
+            .frame(height: 46)
             // The longest label sets the start of both bars, including windows like "30d" and "90m".
             Grid(alignment: .leading, horizontalSpacing: 7, verticalSpacing: 6) {
                 ForEach(Array(bars.enumerated()), id: \.offset) { offset, window in
@@ -216,7 +186,19 @@ private struct UsageColumn: View {
                 }
             }
         }
+        .padding(.trailing, largeBoat ? 92 : 0)
+        .padding(.horizontal, showsTotal ? 11 : 8)
+        .padding(.top, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 94, alignment: .top)
+        .overlay(alignment: .trailing) {
+            if largeBoat, let used {
+                UsageTide(fraction: used, tint: provider.waterColor, shown: appeared)
+                    .scaleEffect(1.7)
+                    .padding(.trailing, 31)
+            }
+        }
+        .illustratedCard(provider.waterColor)
         .onAppear {
             withAnimation(reduceMotion ? Motion.Usage.reducedFade : Motion.Usage.pop.delay(stagger)) { appeared = true }
         }
@@ -246,13 +228,13 @@ private struct UsageColumn: View {
 
     /// The symbol popping in, with a ring turning around Claude's while Claude Code works.
     private var logo: some View {
-        ProviderSymbol(provider: provider, size: 28)
+        ProviderSymbol(provider: provider, size: 15)
             .overlay {
                 if provider == .claude, activity.isClaudeWorking {
                     Circle()
                         .trim(from: 0, to: 0.3)
                         .stroke(provider.brandColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .frame(width: 32, height: 32)
+                        .frame(width: 19, height: 19)
                         .rotationEffect(.degrees(-90 + Double(workingTurns) * Motion.Usage.workingStepAngle))
                 }
             }
@@ -265,10 +247,14 @@ private struct UsageColumn: View {
             Button("Connect") { activity.onConnect?(provider) }
                 .buttonStyle(.islandProminent(tint: provider.brandColor))
                 .controlSize(.small)
+                // Keep the subscription name above the glass backdrop.
+                .zIndex(-1)
         } else {
             Text(detailText)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.76))
+                .minimumScaleFactor(0.85)
+                .help(detailText)
         }
     }
 
@@ -280,6 +266,42 @@ private struct UsageColumn: View {
             return reading.measuredAt.formatted(.relative(presentation: .named))
         }
         return fullest.resetsAt.map { UsageActivity.resetText($0, now: now) } ?? ""
+    }
+}
+
+/// The water and hull move together. Leave the sail above the water at 100%, and the hull visible at zero.
+struct UsageTide: View {
+    let fraction: Double
+    let tint: Color
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let level = shown || reduceMotion ? min(max(fraction, 0), 1) : 0
+        Circle().fill(.white.opacity(0.06))
+            .frame(width: 42, height: 42)
+            .overlay(alignment: .top) {
+                ZStack(alignment: .top) {
+                    wave.fill(tint.opacity(0.42))
+                    wave.fill(tint.opacity(0.58)).scaleEffect(x: -1, y: 1).offset(y: 4)
+                    Image(.sailboat).offset(y: -13)
+                }
+                .offset(y: 32 - 16 * level)
+                .animation(reduceMotion ? nil : Motion.Usage.fill, value: shown)
+                .animation(reduceMotion ? nil : Motion.valueChange, value: fraction)
+            }
+            .clipShape(.circle)
+            .accessibilityHidden(true)
+    }
+
+    private var wave: Path {
+        Path { path in
+            path.move(to: CGPoint(x: 0, y: 1))
+            path.addCurve(to: CGPoint(x: 42, y: 1), control1: CGPoint(x: 12, y: -5), control2: CGPoint(x: 30, y: 7))
+            path.addLine(to: CGPoint(x: 42, y: 42))
+            path.addLine(to: CGPoint(x: 0, y: 42))
+            path.closeSubpath()
+        }
     }
 }
 
@@ -298,7 +320,7 @@ private struct UsageBar: View {
             Text(window.label)
                 .lineLimit(1)
                 .frame(minWidth: 16, alignment: .leading)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.72))
             IslandProgressTrack(fraction: shown ? used : 0, tint: color, trackOpacity: 0.14)
                 .frame(height: 4)
                 .animation(Motion.Usage.fill.delay(delay), value: shown)
@@ -311,7 +333,7 @@ private struct UsageBar: View {
                     RollingNumber(UsageActivity.percentText(used), value: used, keeping: .trailing)
                 }
                 .lineLimit(1)
-                .foregroundStyle(used >= 0.8 ? color : .secondary)
+                .foregroundStyle(used >= 0.8 ? color : .white.opacity(0.88))
                 .monospacedDigit()
                 .animation(Motion.valueChange, value: UsageActivity.percentText(used))
         }

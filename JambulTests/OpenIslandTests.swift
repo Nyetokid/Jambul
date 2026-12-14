@@ -18,11 +18,9 @@ final class OpenIslandTests {
         defaults.removePersistentDomain(forName: suiteName)
     }
 
-    /// Jambul's activities as it registers them, none of them live: Home, the usage limits, Claude Code's sessions, Keep
-    /// Awake, the timer and the battery. With `everyCard`, the battery has a reading and Claude is turned on, so Home shows all four cards;
-    /// without, as on a Mac without a battery and with no subscription on, only Keep Awake's and the timer's.
+    /// The usual tabs with no live activity yet.
     @discardableResult
-    private func registerJambulsActivities(everyCard: Bool = true)
+    private func registerJambulsActivities()
         -> (home: HomeActivity, timer: TimerActivity, keepAwake: KeepAwakeActivity) {
         let home = HomeActivity(activities: activities)
         let timer = TimerActivity(activities: activities, keepsMacAwake: false)
@@ -32,26 +30,14 @@ final class OpenIslandTests {
         activities.registerJambulsActivities(home: home, usage: usage, agent: AgentActivity(activities: activities),
                                              keepAwake: keepAwake, timer: timer,
                                              system: SystemActivity(activities: activities), battery: battery)
-        if everyCard {
-            battery.update(PowerState(percent: 76, isOnExternalPower: false))
-            usage.enabled = [.claude]
-        }
+        battery.update(PowerState(percent: 76, isOnExternalPower: false))
+        usage.enabled = [.claude]
         return (home, timer, keepAwake)
     }
 
     /// Where the open island's left edge sits in its panel, which it hangs centered in.
     private var islandLeft: CGFloat {
         (IslandLayout.canvasSize(notch).width - IslandLayout.expandedSize.width) / 2
-    }
-
-    /// Toward the right of the card at `index` on Home, of `count` side by side, away from its symbol and its words,
-    /// which sit on the left: the whole card is the button. The cards share the room below the notch, centered in its
-    /// height.
-    private func cardPoint(_ index: Int, of count: Int) -> CGPoint {
-        let room = IslandLayout.expandedSize.width - 2 * IslandLayout.expandedContentInset
-        let width = (room - CGFloat(count - 1) * HomeCardStyle.spacing) / CGFloat(count)
-        let left = islandLeft + IslandLayout.expandedContentInset + CGFloat(index) * (width + HomeCardStyle.spacing)
-        return CGPoint(x: left + width - 6, y: contentMiddle)
     }
 
     /// Every tab Jambul has fits beside the notch, the MacBook Air's measured one and wider ones too: three on each
@@ -159,9 +145,9 @@ final class OpenIslandTests {
                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.translateBy(x: 0, y: root.bounds.height)
         context.scaleBy(x: 1, y: -1)
-        // Inside the right cap of Turn On, clear of its label.
-        let x = islandLeft + IslandLayout.expandedSize.width - IslandLayout.expandedContentInset - 6
-        let y = root.bounds.height - contentMiddle
+        // Inside the left cap of Turn On, clear of its label.
+        let x = islandLeft + IslandLayout.expandedContentInset + 6
+        let y = root.bounds.height - quickStartRow
         func hasFilter(_ layer: CALayer) -> Bool {
             if layer.filters?.isEmpty == false { return true }
             for child in layer.sublayers ?? [] where hasFilter(child) { return true }
@@ -217,42 +203,145 @@ final class OpenIslandTests {
         #expect(model.presentation != .expanded)
     }
 
-    @Test func aClickOnAHomeCardOpensItsTabAndLeavesTheIslandOpen() async throws {
-        let (home, _, keepAwake) = registerJambulsActivities()
+    @Test func connectWorksOnBothIllustratedTabs() async throws {
+        let usage = UsageActivity(activities: activities)
+        let sessions = AgentActivity(activities: activities)
+        usage.enabled = [.claude, .codex]
+        usage.needsConnecting = [.claude]
+        var provider: UsageProvider?
+        var openedSessions = false
+        usage.onConnect = { provider = $0 }
+        sessions.onConnect = { openedSessions = true }
+        activities.register(usage)
+        activities.register(sessions)
         let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
-        #expect(model.selectedTab == home.id)
         let panel = try await openPanel(on: model)
         defer { panel.orderOut(nil) }
-
-        // Keep Awake's card, the second of four.
-        click(panel, at: cardPoint(1, of: 4), count: 1)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(model.selectedTab == keepAwake.id)
+        let left = islandLeft + IslandLayout.expandedContentInset
+        click(panel, at: CGPoint(x: left + 40, y: contentMiddle + 8), count: 1)
+        try await waitUntil { provider == .claude }
+        model.selectTab(sessions.id)
+        try await Task.sleep(for: .milliseconds(350))
+        click(panel, at: CGPoint(x: left + 356, y: contentMiddle), count: 1)
+        try await waitUntil { openedSessions }
         #expect(model.presentation == .expanded)
     }
 
-    /// The first click on a card opens its tab, which takes the card's place, so the rest of a double click would land
-    /// on the tab. The timer's quick starts lie under its card, with four cards as with two (as on a Mac without a
-    /// battery and with no subscription on), and the rest of the click would start a timer. The island stays open on
-    /// the tab either way.
     @Test(arguments: [true, false])
-    func theRestOfADoubleClickOnAHomeCardLeavesItsTabAsItIs(everyCard: Bool) async throws {
-        let (_, timer, _) = registerJambulsActivities(everyCard: everyCard)
+    func homeOffersARequestBeforeACommandAndOnlyActsOnTheFirstClick(waiting: Bool) async throws {
+        let (home, _, awake) = registerJambulsActivities()
+        let agent = try #require(activities.activities.first { $0 is AgentActivity } as? AgentActivity)
+        agent.connectedProviders = [.claude]
+        let commands = CommandActivity(activities: activities, keepAwake: awake)
+        let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
+        let job = UUID()
+        commands.receive(job, LiveEvent.start(id: job, title: String(repeating: "Export", count: 20)).line)
+        commands.receive(UUID(), LiveEvent.progress(id: job, percent: 100).line)
+        for id in ["first", "second", "third"] {
+            agent.receive(AgentEvent(kind: .prompt, session: id, cwd: "/work/Project"))
+        }
+        agent.sessionPage = 1
+        if waiting { agent.receive(AgentEvent(kind: .permission, session: "third", toolName: "Bash")) }
+        let panel = try await openPanel(on: model)
+        defer { panel.orderOut(nil) }
+        #expect(model.selectedTab == home.id && model.commandPage == nil)
+        let link = CGPoint(x: islandLeft + 145, y: contentMiddle - 27)
+        click(panel, at: link, count: 1)
+        try await waitUntil { model.selectedTab != home.id }
+        click(panel, at: link, count: 2)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(model.presentation == .expanded)
+        if waiting {
+            #expect(model.selectedTab == agent.id && agent.sessionPage == 0)
+            #expect(agent.visibleSessions(in: agent.shownSessions).first?.needsYou == true)
+        } else {
+            #expect(model.commandPage === commands && agent.sessionPage == 1)
+        }
+        #expect(!awake.isOn)
+    }
+
+    @Test(arguments: [60, 365])
+    func clickingTheBatteryOrThePerchStillFoldsTheIsland(x: Int) async throws {
+        registerJambulsActivities()
         let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
         let panel = try await openPanel(on: model)
         defer { panel.orderOut(nil) }
+        click(panel, at: CGPoint(x: islandLeft + CGFloat(x), y: contentMiddle - 27), count: 1)
+        try await waitUntil { model.presentation != .expanded }
+    }
 
-        // The timer's card, the third of four or the second of two, low on it, where a quick start takes its place.
-        let card = CGPoint(x: islandLeft + IslandLayout.expandedContentInset + (everyCard ? 237 : 277), y: quickStartRow)
-        click(panel, at: card, count: 1)
-        try await Task.sleep(for: .milliseconds(120))
-        #expect(model.selectedTab == timer.id)
-        // Within a 0.5 s double-click interval.
-        click(panel, at: card, count: 2)
-        try await Task.sleep(for: .milliseconds(450))
-        #expect(model.presentation == .expanded, "the rest of the double click closed the island")
-        #expect(timer.state == .idle, "the rest of the double click started a timer")
-        timer.stop()
+    @Test(arguments: [false, true])
+    func theMoonAndSunShareOneHitArea(fullScreen: Bool) async throws {
+        let (_, _, awake) = registerJambulsActivities()
+        let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
+        model.isFullScreen = fullScreen
+        model.selectTab(awake.id)
+        let panel = try await openPanel(on: model)
+        defer { panel.orderOut(nil) }
+        let face = CGPoint(x: islandLeft + 353, y: contentMiddle - (fullScreen ? IslandLayout.clockRowHeight : 0))
+        click(panel, at: face, count: 1)
+        try await waitUntil { awake.isOn }
+        click(panel, at: face, count: 1)
+        try await waitUntil { !awake.isOn }
+        #expect(model.presentation == .expanded)
+    }
+
+    @Test func untilDoneBesideTurnOnStartsASessionHold() async throws {
+        let (_, _, awake) = registerJambulsActivities()
+        awake.agentsAreWorking = { true }
+        let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
+        model.selectTab(awake.id)
+        let panel = try await openPanel(on: model)
+        defer { panel.orderOut(nil); awake.stop() }
+        let button = CGPoint(x: islandLeft + IslandLayout.expandedContentInset + 116, y: quickStartRow)
+        click(panel, at: button, count: 1)
+        try await waitUntil { awake.untilAgentsFinish }
+        #expect(model.presentation == .expanded)
+    }
+
+    @Test func commandControlsRemainClickableAboveAnEarlierFailure() async throws {
+        let (_, _, awake) = registerJambulsActivities()
+        let commands = CommandActivity(activities: activities, keepAwake: awake)
+        let first = UUID(), second = UUID(), failed = UUID()
+        for id in [first, second, failed] {
+            commands.receive(id, LiveEvent.start(id: id, title: "Build").line)
+        }
+        commands.receive(failed, LiveEvent.finish(status: 1).line)
+        let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
+        model.selectFromHome(commands.id)
+        let panel = try await openPanel(on: model)
+        defer { panel.orderOut(nil); awake.stop() }
+        let left = islandLeft + IslandLayout.expandedContentInset
+        click(panel, at: CGPoint(x: left + 158, y: contentMiddle), count: 1)
+        try await waitUntil { commands.current?.id == second }
+        click(panel, at: CGPoint(x: left + 40, y: contentMiddle), count: 1)
+        try await waitUntil { awake.untilCommandsFinish }
+        click(panel, at: CGPoint(x: left + 374, y: contentMiddle - 32), count: 1)
+        try await waitUntil { commands.problems.isEmpty }
+        #expect(model.presentation == .expanded)
+    }
+
+    @Test func aDoubleClickDismissesOnlyOneCommandIssue() async throws {
+        let (_, _, awake) = registerJambulsActivities()
+        let commands = CommandActivity(activities: activities, keepAwake: awake)
+        let active = UUID()
+        commands.receive(active, LiveEvent.start(id: active, title: "Build").line)
+        for title in ["First", "Second"] {
+            let id = UUID()
+            commands.receive(id, LiveEvent.start(id: id, title: title).line)
+            commands.receive(id, LiveEvent.finish(status: 1).line)
+        }
+        let model = IslandModel(notch: notch, activities: activities, presentation: .expanded)
+        model.selectFromHome(commands.id)
+        let panel = try await openPanel(on: model)
+        defer { panel.orderOut(nil) }
+        let dismiss = CGPoint(x: islandLeft + IslandLayout.expandedContentInset + 374, y: contentMiddle - 32)
+        click(panel, at: dismiss, count: 1)
+        try await waitUntil { commands.problems.count == 1 }
+        try await Task.sleep(for: .milliseconds(80))
+        click(panel, at: dismiss, count: 2)
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(commands.problems.map(\.name) == ["Second"])
     }
 
     // MARK: Double clicks on a tab's controls
@@ -266,6 +355,7 @@ final class OpenIslandTests {
         let panel = try await openPanel(on: model)
         defer { panel.orderOut(nil) }
 
+        let stopButton = CGPoint(x: islandLeft + IslandLayout.expandedContentInset + 30, y: quickStartRow)
         click(panel, at: stopButton, count: 1)
         try await Task.sleep(for: .milliseconds(120))
         #expect(!keepAwake.isOn)
@@ -285,6 +375,7 @@ final class OpenIslandTests {
         let panel = try await openPanel(on: model)
         defer { panel.orderOut(nil) }
 
+        let stopButton = CGPoint(x: islandLeft + IslandLayout.expandedContentInset + 96, y: quickStartRow)
         click(panel, at: stopButton, count: 1)
         try await Task.sleep(for: .milliseconds(120))
         #expect(timer.state == .idle)
@@ -297,7 +388,7 @@ final class OpenIslandTests {
 
     @Test(arguments: [179, 220] as [CGFloat])
     func prayerTabTakesTheFirstClickWithSevenOrEightTabs(width: CGFloat) async throws {
-        let (_, _, awake) = registerJambulsActivities()
+        registerJambulsActivities()
         let metrics = NotchMetrics(size: CGSize(width: width, height: 32), compactHeight: 33)
         let model = IslandModel(notch: metrics, activities: activities, presentation: .expanded)
         let preferences = Preferences(defaults: defaults)
@@ -309,7 +400,7 @@ final class OpenIslandTests {
         preferences.prayer.enabled = true
         defer { preferences.prayer.enabled = false }
         for count in [7, 8] {
-            if count == 8 { activities.register(CommandActivity(activities: activities, keepAwake: awake)) }
+            if count == 8 { activities.register(TabbedTestActivity(id: "extra")) }
             model.isFullScreen = count == 8
             model.selectTab("home")
             #expect(model.tabs.count == count)
@@ -336,14 +427,7 @@ final class OpenIslandTests {
         return panel
     }
 
-    /// Where a tab's stop button sits: the last 32 pt of its row, centered in the room below the notch.
-    private var stopButton: CGPoint {
-        let canvas = IslandLayout.canvasSize(notch)
-        let right = (canvas.width + IslandLayout.expandedSize.width) / 2 - IslandLayout.expandedContentInset
-        return CGPoint(x: right - IslandButtonStyle.height / 2, y: contentMiddle)
-    }
-
-    /// The middle of the row of the timer's quick starts, 72 pt down the 100 pt room below the notch (from their layout).
+    /// A point through the lower row of buttons on both landscape tabs.
     private var quickStartRow: CGFloat {
         IslandLayout.canvasSize(notch).height - (notch.size.height + IslandLayout.expandedContentTopGap + 72)
     }

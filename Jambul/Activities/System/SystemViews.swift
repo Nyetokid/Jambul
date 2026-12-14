@@ -46,7 +46,7 @@ extension SystemActivity.Memory {
     }
 }
 
-/// The Mac at a glance, on four cards laid out like Home's: how hot it is, how much memory and CPU are in use, and how
+/// The Mac at a glance, on four cards: how hot it is, how much memory and CPU are in use, and how
 /// much of the disk is free. Heat and memory pressure come from macOS as they change; the numbers are read every two
 /// seconds while the tab shows (`SystemSampler`). They change too often to roll like the usage limits: each roll costs
 /// CPU, and this tab would pay it every two seconds.
@@ -62,25 +62,38 @@ struct SystemTab: View {
     }
 
     var body: some View {
-        HStack(spacing: HomeCardStyle.spacing) {
-            card(symbol: "thermometer.medium", color: activity.heat.color,
-                 value: snapshot.temperature.map(SystemActivity.temperature),
-                 isAlarming: activity.heat >= .serious, label: activity.heat.name)
-            card(symbol: "memorychip", color: activity.memory.color, fraction: snapshot.memory?.fraction,
+        HStack(spacing: 8) {
+            let heat = activity.heat
+            let memory = activity.memory
+            card("Temperature", tint: heat == .nominal ? .blue : heat.color,
+                 value: snapshot.temperature.map(SystemActivity.temperature), label: heat.name,
+                 alarm: heat >= .serious ? heat.color : nil) {
+                if heat >= .serious {
+                    Image(.volcano).transition(.opacity)
+                } else {
+                    Image(.mountain).transition(.opacity)
+                }
+            }
+            .animation(Motion.tabStateChange, value: heat)
+            card("Memory", tint: memory == .normal ? Color(red: 0.46, green: 0.9, blue: 0.74) : memory.color,
                  value: snapshot.memory.map { Self.bytes($0.used, style: .memory) },
-                 isAlarming: activity.memory == .critical,
-                 label: activity.memory == .critical
-                    ? String(localized: "Full", comment: "Memory: the Mac is out of it")
-                    : snapshot.memory.map { String(localized: "of \(Self.bytes($0.total, style: .memory))") } ?? "")
-            card(symbol: "cpu", fraction: snapshot.load,
+                 label: memory == .critical ? String(localized: "Full", comment: "Memory: the Mac is out of it")
+                    : snapshot.memory.map { String(localized: "of \(Self.bytes($0.total, style: .memory))") } ?? "",
+                 alarm: memory == .critical ? memory.color : nil) {
+                SystemMeter(style: .memory, fraction: snapshot.memory?.fraction)
+            }
+            card("CPU", tint: Color(red: 0.73, green: 0.63, blue: 1),
                  value: snapshot.load.map { $0.formatted(.percent.precision(.fractionLength(0))) },
-                 label: snapshot.busiestApp.map { SystemActivity.shortName($0, limit: 16) }
-                    ?? String(localized: "CPU"))
-            card(symbol: "internaldrive", fraction: snapshot.disk?.usedFraction,
+                 label: snapshot.busiestApp.map { SystemActivity.shortName($0, limit: 16) } ?? String(localized: "CPU")) {
+                SystemMeter(style: .cpu, fraction: snapshot.load)
+            }
+            card("Disk", tint: Color(red: 0.41, green: 0.71, blue: 0.94),
                  value: snapshot.disk.map { Self.bytes($0.free, style: .file) },
-                 label: String(localized: "free", comment: "Disk space left"))
+                 label: String(localized: "free", comment: "Disk space left")) {
+                SystemMeter(style: .disk, fraction: snapshot.disk?.usedFraction)
+            }
         }
-        .frame(maxHeight: HomeCardStyle.height)
+        .frame(height: 88)
         .task(id: isVisible) {
             guard isVisible else { return }
             let sampler = SystemSampler()
@@ -112,40 +125,68 @@ struct SystemTab: View {
         return formatter.string(fromByteCount: Int64(clamping: count))
     }
 
-    /// A card: its symbol and how full it is at the top, the number large below, and what it is under that. A number
-    /// not read yet shows as a dash.
-    private func card(symbol: String, color: Color? = nil, fraction: Double? = nil, value: String?,
-                      isAlarming: Bool = false, label: String) -> some View {
-        HomeCardContent(Text(label)) {
-            HStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .foregroundStyle(color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.secondary))
-                Spacer(minLength: 0)
-                if let fraction {
-                    SystemBar(fraction: fraction, color: color ?? .white.opacity(0.75))
-                }
-            }
-        } value: {
+    private func card(_ name: LocalizedStringKey, tint: Color, value: String?, label: String, alarm: Color? = nil,
+                      @ViewBuilder illustration: () -> some View) -> some View {
+        VStack(spacing: 2) {
+            illustration()
+                .foregroundStyle(tint)
+                .frame(height: 44)
             Text(value ?? "–")
-                .foregroundStyle(isAlarming ? AnyShapeStyle(color ?? .red) : AnyShapeStyle(.primary))
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(alarm ?? .white)
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.76))
+                .padding(.horizontal, 5)
+                .frame(height: 14)
         }
-        .homeCardFrame(fill: HomeCardStyle.fill)
-        .accessibilityElement(children: .combine)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .illustratedCard(tint)
+        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+        .help(Text(name))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(name))
+        .accessibilityValue(Text("\(value ?? "–") \(label)"))
     }
 }
 
-/// How full something is, as a short bar beside a card's symbol.
-private struct SystemBar: View {
-    static let size = CGSize(width: 30, height: 4)
-    let fraction: Double
-    let color: Color
+/// A single drawing per sample. Memory and CPU fill from the left, disk space in use from the bottom.
+struct SystemMeter: View {
+    enum Style { case memory, cpu, disk }
+    let style: Style
+    let fraction: Double?
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule().fill(.white.opacity(0.16))
-            Capsule().fill(color)
-                .frame(width: Self.size.width * min(max(fraction, 0), 1))
+        Canvas { context, size in
+            let used = min(max(fraction ?? 0, 0), 1)
+            let disk = style == .disk
+            var marks = Path()
+            for index in 0..<(disk ? 4 : 11) {
+                let rect: CGRect
+                if disk {
+                    rect = CGRect(x: 21, y: 7 + CGFloat(index) * 8, width: 54, height: 6)
+                } else {
+                    let height: CGFloat = style == .memory ? 20 : 6 + CGFloat(index) * 2
+                    rect = CGRect(x: 10.5 + CGFloat(index) * 7, y: 34 - height, width: 5, height: height)
+                }
+                marks.addRoundedRect(in: rect, cornerSize: CGSize(width: 2.5, height: 2.5))
+            }
+            context.fill(marks, with: .color(.white.opacity(0.15)))
+            let fill = disk ? CGRect(x: 0, y: 37 - used * 30, width: size.width, height: used * 30)
+                            : CGRect(x: 10.5, y: 0, width: used * 75, height: size.height)
+            var active = context
+            active.clip(to: Path(fill))
+            active.fill(marks, with: .foreground)
+            if disk {
+                for index in 0..<4 {
+                    let light = CGRect(x: 68, y: 8.5 + CGFloat(index) * 8, width: 3, height: 3)
+                    context.fill(Path(ellipseIn: light), with: .color(.white.opacity(0.85)))
+                }
+            }
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: 96, height: 44)
     }
 }

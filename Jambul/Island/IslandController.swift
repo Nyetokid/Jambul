@@ -48,6 +48,10 @@ final class IslandController: NSObject {
         model.showsMascot = preferences.showsMascot
         model.canBeSeen = { [weak self] in self?.islandCanBeSeen() ?? true }
         model.isPointerOnIsland = { [weak self] in self?.pointerIsOnIsland() ?? false }
+        model.pointerOffsetFromCamera = { [weak self] in
+            guard let self else { return 0 }
+            return NSEvent.mouseLocation.x - geometry.notchRect.midX
+        }
         model.watchesPointer = { [weak self] in self?.watchPointer($0) }
         model.onPresentationChange = { [weak self] in self?.presentationWillChange(from: $0, to: $1) }
         islandPanel.acceptsPress = { [weak model] in model?.acceptsPress(clickCount: $0) ?? true }

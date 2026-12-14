@@ -32,7 +32,10 @@ struct IslandView: View {
                 }
                 if presentation == .peek, let peek = model.peek {
                     Group {
-                        if let intro = peek.mascotIntro {
+                        if peek.isCommandDeparture {
+                            CommandDeparture(peek: peek, run: model.currentCommand)
+                                .frame(maxHeight: .infinity, alignment: .bottom)
+                        } else if let intro = peek.mascotIntro {
                             MascotPeekContent(peek: peek, intro: intro, notch: notch, phase: model.mascotPhase)
                         } else {
                             PeekContent(peek: peek)
@@ -86,6 +89,7 @@ struct IslandView: View {
             }
             .clipShape(shape)
             .environment(\.islandIsVisible, model.isVisible)
+            .environment(\.commandPageHost, model)
             .environment(\.islandGlyphs, glyphs)
         }
         .frame(width: layout.size.width, height: layout.size.height)
