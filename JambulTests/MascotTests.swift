@@ -1,12 +1,11 @@
 import AppKit
-import AVFoundation
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 @testable import Jambul
 
-/// Si Jambul comes with a peek only when it may, ducks for the last moments of its peek, and its clips ship with the app
-/// at the lengths the island counts on.
+/// Si Jambul comes with a peek only when it may and ducks just before the peek ends.
 @MainActor
 struct MascotTests {
     private let activities = ActivityCenter()
@@ -31,23 +30,23 @@ struct MascotTests {
         #expect(model.layout.size == CGSize(width: 340, height: 32 + IslandLayout.mascotPeekRoom))
     }
 
-    /// A peek handed to the island as it's made, as the previews do, never had a clip picked for it, so it shows plain,
-    /// and at a plain peek's size: the bird's room and the bird come together or not at all.
-    @Test func aPeekWithoutAClipIsLaidOutPlain() {
+    /// A preview without a gesture should leave no empty space for the bird.
+    @Test func aPeekWithoutAGestureIsLaidOutPlain() {
         let model = IslandModel(notch: NotchMetrics(size: CGSize(width: 180, height: 32), compactHeight: 33),
                                 activities: activities, presentation: .peek, peek: peek(.timerDone))
         #expect(model.peek?.mascotIntro == nil)
         #expect(model.layout.size == IslandLayout(.peek, notch: model.notch, compactSlotWidth: nil).size)
     }
 
-    @Test func everyMomentHasAClip() {
+    @Test func everyMomentHasAGesture() {
+        #expect(Set(Mascot.allCases.flatMap(\.intros)) == Set(MascotIntro.allCases))
+        #expect(Mascot.done.intros == [.doneNod, .doneWink, .doneClap])
         for mascot in Mascot.allCases {
             #expect(!mascot.intros.isEmpty, "\(mascot)")
         }
     }
 
-    /// A moment with several clips comes with another each time, never the same twice in a row, and uses them all.
-    @Test func aMomentWithSeveralClipsTakesTurns() throws {
+    @Test func aMomentWithSeveralGesturesTakesTurns() throws {
         let model = makeModel()
         let clock = TestClock()
         model.mascotClock = { clock.now }
@@ -65,9 +64,7 @@ struct MascotTests {
         }
     }
 
-    /// Each moment keeps its own count, so two that share a clip, like a low battery and Keep Awake turning off with
-    /// it, each bring the bird.
-    @Test func momentsSharingAClipKeepTheirOwnCount() {
+    @Test func momentsSharingAGestureKeepTheirOwnCount() {
         let model = makeModel()
         activities.peek(peek(.batteryLow, mustBeSeen: true))
         #expect(model.peek?.mascotIntro == .sleepy)
@@ -109,9 +106,9 @@ struct MascotTests {
         #expect(model.peek?.mascotIntro == .hmm)
     }
 
-    /// A clip forced for one peek, as the Debug menu does, stays with that peek: one that shows plain leaves nothing
+    /// A gesture forced for one peek in Debug stays with that peek: one that shows plain leaves nothing
     /// behind for the next bird.
-    @Test func aForcedClipStaysWithItsPeek() {
+    @Test func aForcedGestureStaysWithItsPeek() {
         let model = makeModel()
         model.mascotPick = { _ in 0 }
         let sample = peek(.done)
@@ -127,8 +124,8 @@ struct MascotTests {
         #expect(model.peek?.mascotIntro == .doneNod)
     }
 
-    /// Only the island picks the clip: one sent along without a moment is dropped, and the peek shows plain.
-    @Test func aClipWithoutAMomentShowsPlain() {
+    /// Only the island picks the gesture.
+    @Test func aGestureWithoutAMomentShowsPlain() {
         let model = makeModel()
         var sent = peek(nil)
         sent.mascotIntro = .doneClap
@@ -210,8 +207,8 @@ struct MascotTests {
         #expect(model.peek?.mascot == .timerDone)
     }
 
-    /// Nobody saw the bird before the screen locked, so the peek comes back with the same clip, not the next one.
-    @Test func aPeekBackAfterALockKeepsItsClip() throws {
+    /// Nobody saw the bird before the screen locked.
+    @Test func aPeekBackAfterALockKeepsItsGesture() throws {
         let model = makeModel()
         let screen = TestScreen()
         model.canBeSeen = { screen.canBeSeen }
@@ -341,79 +338,6 @@ struct MascotTests {
         #expect(model.peek?.mascot == .timerDone)
     }
 
-    // MARK: The player
-
-    @Test func thePlayerDucksOnceAndThenHoldsTheRestPose() {
-        let view = MascotPlayerView(intro: .timer)
-        defer { view.stop() }
-        #expect(!view.showsDuck)
-        #expect(view.isLooping)
-        view.phase = .leaving
-        #expect(view.showsDuck)
-        #expect(!view.isLooping)
-        #expect(view.isDucking)
-        view.phase = .holding
-        #expect(view.showsDuck)
-        #expect(!view.isLooping)
-    }
-
-    /// The duck fades in over the loop rather than cut over in a frame: the loop can be up to 0.6 pt off the duck's
-    /// first pose, mid-breath or mid-blink, which read as a hitch.
-    @Test func theDuckFadesInOverTheLoop() {
-        let view = MascotPlayerView(intro: .timer)
-        defer { view.stop() }
-        view.phase = .leaving
-        #expect(view.showsDuck)
-        #expect(view.showsLoop)
-    }
-
-    /// The duck's first frame is the rest pose, so holding from the loop shows it, still, and nothing plays any more.
-    @Test func holdingFromTheLoopShowsTheRestPoseStill() {
-        let view = MascotPlayerView(intro: .needs)
-        defer { view.stop() }
-        view.phase = .holding
-        #expect(view.showsDuck)
-        #expect(!view.isLooping)
-        #expect(!view.isDucking)
-    }
-
-    @Test func nobodyLookingHoldsThePlayer() {
-        let view = MascotPlayerView(intro: .back)
-        defer { view.stop() }
-        view.isVisible = false
-        #expect(!view.isLooping)
-        view.isVisible = true
-        #expect(view.isLooping)
-        view.stop()
-        #expect(!view.isLooping)
-    }
-
-    @Test func everyClipShipsWithTheApp() {
-        for intro in MascotIntro.allCases {
-            #expect(intro.url != nil, "\(intro)")
-        }
-        #expect(Mascot.rest != nil)
-        #expect(Mascot.duck != nil)
-    }
-
-    /// The island starts the duck this long before the peek closes, so the clip must take just as long. Each moment's
-    /// own clip must be over by then, with room for its player taking a moment to start (cold, up to about 0.25 s).
-    @Test func theClipsFitTheirPeeks() async throws {
-        let duck = try #require(Mascot.duck)
-        let duckLength = try await AVURLAsset(url: duck).load(.duration).seconds
-        #expect(abs(duckLength - Motion.Mascot.duck / .seconds(1)) < 1.0 / 60)
-
-        let playerStart = 0.25
-        for mascot in Mascot.allCases {
-            // As long as the real peek: theSamplePeeksLastAsLongAsTheRealOnes.
-            let ducksAt = (mascot.samplePeek.duration - Motion.Mascot.duck) / .seconds(1)
-            for intro in mascot.intros {
-                let introLength = try await AVURLAsset(url: try #require(intro.url)).load(.duration).seconds
-                #expect(introLength + playerStart < ducksAt, "\(mascot), \(intro)")
-            }
-        }
-    }
-
     /// The room beside the bird is narrower than a plain peek's. A detail without room beside its title opens the
     /// second line instead, as a 12-hour clock's time does beside "Claude 95%"; every title fits on its own, with its
     /// AI tools' symbols; and the longest second line, "is out"'s, fits with a little to spare.
@@ -437,6 +361,24 @@ struct MascotTests {
         let line = NSAttributedString(string: "Get it from the bird in the menu bar",
                                       attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)])
         #expect(line.size().width + 4 <= room)
+    }
+
+    @Test(arguments: [Mascot.usageUrgent, .usageOut])
+    func theResetTimeDoesNotTruncateTheLimit(_ moment: Mascot) throws {
+        var peek = moment.samplePeek
+        func titlePixels() throws -> Data {
+            let view = PeekLines(peek: peek, besideMascot: true)
+                .lineLimit(1).foregroundStyle(.white)
+                .frame(width: IslandLayout.mascotLinesRoom, height: 44, alignment: .topLeading).background(.black)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            let image = try #require(renderer.cgImage)
+            let title = try #require(image.cropping(to: CGRect(x: 0, y: 0, width: 220, height: 32)))
+            return try #require(NSBitmapImageRep(cgImage: title).representation(using: .png, properties: [:]))
+        }
+        let withTime = try titlePixels()
+        peek.detail = nil
+        #expect(try titlePixels() == withTime)
     }
 
     @Test func theSamplePeeksLastAsLongAsTheRealOnes() {

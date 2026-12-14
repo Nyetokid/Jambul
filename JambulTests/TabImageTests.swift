@@ -9,7 +9,7 @@ struct TabImageTests {
     func eachLayerLoadsAtItsOriginalSize(_ art: TabImage.Art) throws {
         let size: CGSize = switch art {
         case .homeMorning, .homeDay, .homeSunset, .homeNight: CGSize(width: 352, height: 120)
-        case .perched, .crouching, .hopping: CGSize(width: 64, height: 64)
+        case .plumage: CGSize(width: 272, height: 122)
         case .daybreak, .nightSky, .timerValley: CGSize(width: 340, height: 120)
         case .lakeshore: CGSize(width: 340, height: 72)
         case .ripple: CGSize(width: 40, height: 30)

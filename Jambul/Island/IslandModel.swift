@@ -118,7 +118,7 @@ final class IslandModel {
     }
     /// The clock the time between the bird's visits is kept on; tests pass their own.
     @ObservationIgnored var mascotClock: @MainActor () -> ContinuousClock.Instant = { .now }
-    /// Picks one of `count` clips for the bird to come up with; tests pass their own.
+    /// Picks one of `count` gestures; tests pass their own.
     @ObservationIgnored var mascotPick: @MainActor (_ count: Int) -> Int = { Int.random(in: 0..<$0) }
     /// What Si Jambul does in the peek showing now.
     private(set) var mascotPhase = MascotPhase.playing
@@ -158,8 +158,7 @@ final class IslandModel {
     @ObservationIgnored private var waiting: [WaitingPeek] = []
     /// When the peek showing now is due to close, for lining up the next one behind it.
     @ObservationIgnored private var peekEnds: ContinuousClock.Instant?
-    /// When each moment last brought Si Jambul, in which peek and with which clip: that peek shows the bird again if it
-    /// comes back after the screen was locked, since nobody saw it, and the moment's next peek comes with another clip.
+    /// A peek returning after a lock keeps its gesture. The next peek for the same moment gets another.
     @ObservationIgnored private var mascotVisits: [Mascot: (at: ContinuousClock.Instant, peek: UUID, intro: MascotIntro)]
         = [:]
     /// The peek showing now as it was sent, before the bird was taken out of it: back in line after the screen locks,
@@ -575,8 +574,7 @@ final class IslandModel {
         guard showsMascot, !reducesMotion(), !isHidden, !isRepeat else { return plain }
         let intro = visit.flatMap { $0.peek == peek.id ? $0.intro : nil }
             ?? nextIntro(for: mascot, after: visit?.intro, peek: peek.id)
-        // A clip missing from the app would leave the bird's room empty.
-        guard intro.url != nil else { return plain }
+        guard TabImage.Art.plumage.url != nil else { return plain }
         var shown = peek
         shown.mascotIntro = intro
         // Counted from the latest time the owner saw it, the same peek back after a lock too.
@@ -587,8 +585,7 @@ final class IslandModel {
         return shown
     }
 
-    /// One of the moment's clips, other than the one it came with last time, so a moment with several takes turns
-    /// without repeating itself.
+    /// Pick a different gesture from last time when there's a choice.
     private func nextIntro(for mascot: Mascot, after last: MascotIntro?, peek: UUID) -> MascotIntro {
         #if DEBUG
         if let forced = nextMascotIntro, forced.peek == peek {
@@ -623,7 +620,7 @@ final class IslandModel {
     }
 
     #if DEBUG
-    /// The clip the bird comes up with in the given peek, whatever its moment, for trying each on the notch.
+    /// A specific gesture to try on the notch.
     @ObservationIgnored var nextMascotIntro: (peek: UUID, intro: MascotIntro)?
 
     /// Forgets when each moment last brought the bird, for trying them on the notch one after another.

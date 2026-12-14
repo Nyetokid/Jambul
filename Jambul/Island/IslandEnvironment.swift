@@ -5,7 +5,7 @@ extension EnvironmentValues {
     /// is false: a countdown kept redrawing every second behind the hidden island (measured: 0.4% CPU).
     @Entry var islandIsVisible = true
 
-    /// Home follows the mascot setting without starting a video player.
+    /// Home follows the same mascot setting as peeks.
     @Entry var showsHomeMascot = true
 
     /// Opens the activity named in Home's status line. The tab replaces what was clicked, so the rest of a double click begun there is ignored.

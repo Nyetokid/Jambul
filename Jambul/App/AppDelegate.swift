@@ -544,7 +544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateCheck.showSample(sender.tag)
     }
 
-    /// Each of Si Jambul's moments, and each of a moment's clips where it has several.
+    /// Each moment and all its gestures.
     private static let mascotSamples: [(name: String, mascot: Mascot, intro: MascotIntro)] = Mascot.allCases.flatMap {
         mascot in
         mascot.intros.map { intro in
@@ -560,8 +560,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activities.peek(peek)
     }
 
-    /// Every one of Si Jambul's moments and clips, one after another, a second apart, starting ten seconds in so the
-    /// island has settled.
+    /// Try the gestures a second apart, starting ten seconds in so the island has settled.
     private func playMascotTour() {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(10))

@@ -39,8 +39,7 @@ struct Peek: Identifiable, Equatable {
     /// peek instead when the bird is off in Settings, with Reduce Motion, while the island is out for a full-screen app,
     /// and when the same moment brought the bird in the last ten minutes.
     var mascot: Mascot?
-    /// The clip the bird comes up with, which the island picks from the moment's as the peek shows; nil while the peek
-    /// shows plain.
+    /// The gesture picked when the peek appears, or nil for a plain peek.
     var mascotIntro: MascotIntro?
 
     /// The AI tools the peek's icon names, each once, in order: the sessions that finished, or the subscription.

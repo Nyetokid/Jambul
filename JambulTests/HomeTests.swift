@@ -60,9 +60,21 @@ final class HomeTests {
             .environment(\.colorScheme, .dark)
             .frame(width: 408, height: 100)
             .padding(.horizontal, 36).padding(.top, 38).padding(.bottom, 12).background(.black)
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
-        return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        // ImageRenderer omits AppKit views, including the bird's layers.
+        let window = IslandPanel(contentRect: CGRect(x: -20_000, y: -20_000, width: 480, height: 150))
+        let host = NSHostingView(rootView: view.environment(\.islandIsVisible, false))
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let bitmap = try #require(CGContext(data: nil, width: 960, height: 300, bitsPerComponent: 8, bytesPerRow: 0,
+                                            space: CGColorSpaceCreateDeviceRGB(),
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        bitmap.translateBy(x: 0, y: 300)
+        bitmap.scaleBy(x: 2, y: -2)
+        try #require(host.layer).render(in: bitmap)
+        return NSBitmapImageRep(cgImage: try #require(bitmap.makeImage()))
     }
 
     @Test func theBirdCanLeaveTheFenceWithoutTakingTheViewWithIt() throws {
@@ -82,19 +94,17 @@ final class HomeTests {
         #expect(Set(skies).count == 4)
     }
 
-    @Test func reenteringInMidairDoesNotStartANewHop() {
-        let first = Motion.HomeHop.trigger(after: nil, at: .now)
-        let middle = first + .seconds(Motion.HomeHop.duration / 2)
-        let landed = first + .seconds(Motion.HomeHop.duration)
-        #expect(Motion.HomeHop.trigger(after: first, at: middle) == first)
-        #expect(Motion.HomeHop.trigger(after: first, at: landed) == landed)
-    }
-
-    @Test func theHopLandsOnTheSamePost() {
-        let middle = Motion.HomeHop(at: 0.5), rest = Motion.HomeHop(at: 1)
-        #expect(Motion.HomeHop(at: 0.15).pose == .crouch)
-        #expect(middle.lift > 0 && middle.pose == .airborne)
-        #expect(rest.pose == .rest && rest.lift == 0 && rest.tilt == 0 && rest.stretch == 1)
+    @Test func theBirdLooksTowardAnApproachAndRecognizesItsCrest() {
+        func attention(_ x: CGFloat, _ y: CGFloat = 51) -> BirdAttention {
+            BirdAttention(onFence: CGPoint(x: x, y: y))
+        }
+        #expect(attention(0).proximity == .far)
+        #expect(attention(26).proximity == .left)
+        #expect(attention(126).proximity == .right)
+        #expect(attention(76).proximity == .near)
+        #expect(attention(76, 21).proximity == .pet)
+        #expect(attention(0).x == -1 && attention(152).x == 1)
+        #expect(attention(76, 0).y == -1 && attention(76, 100).y == 1)
     }
 
     @Test func theBatteryOnlyAppearsAfterAReading() {
