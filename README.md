@@ -1,8 +1,8 @@
 # Jambul
 
-[![CI](https://github.com/Nyetokid/Jambul/actions/workflows/ci.yml/badge.svg)](https://github.com/Nyetokid/Jambul/actions/workflows/ci.yml)
+A free notch utility for macOS: small, quiet and fast.
 
-A notch utility for macOS: small, quiet and fast.
+[Download Jambul](https://jambul.web.id) · [Release notes](CHANGELOG.md) · [Report a bug or suggest a feature](https://github.com/Nyetokid/Jambul/issues/new/choose)
 
 Jambul turns the notch into a living island. Hover over it to open it, move away to close it, or click to toggle. Activities that are running rest beside the notch, and short messages, called peeks, slide out when something happens.
 
@@ -32,13 +32,12 @@ Jambul turns the notch into a living island. Hover over it to open it, move away
 Jambul lives in the notch and in the menu bar, not in the Dock.
 
 ## Live Activities
-Live Activities is in the source build, not the 0.10.0 download. [Build and open Jambul](#build-from-source) first. From the project directory, run:
+[Install and open Jambul](#install), then run this in Terminal:
 
 ```sh
-jambul_bin="$PWD/build/DerivedData/Build/Products/Debug/Jambul.app/Contents/MacOS/Jambul"
-jambul() { "$jambul_bin" "$@"; }
+jambul() { /Applications/Jambul.app/Contents/MacOS/Jambul "$@"; }
 jambul --version
-jambul run --title "Unit Tests" -- make test
+jambul run --title "Short break" -- sleep 10
 ```
 
 The function lasts for this shell. Put `--` before the command and its arguments. Without `--title`, the name is the executable's last path component. Use a single line of up to 160 UTF-8 bytes. `jambul --help` lists the commands.
@@ -60,14 +59,13 @@ Jambul monitors up to 32 commands at a time. If the island is full or closed, th
 Commands that finish together share a peek. For a failure or disconnect, open **Command Issues** in Jambul’s menu bar menu to see the name and exit code or disconnect notice, even if a later command succeeded. Click an issue to dismiss it. The menu item disappears when none remain.
 
 ## Build from source
-You need Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). Contributors also need [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
+[Jambul 0.11.0](https://github.com/Nyetokid/Jambul/tree/v0.11.0) is the last open source release. Newer releases are distributed as an app, not as source code. To build 0.11.0 with Xcode 27, XcodeGen and gitleaks installed:
 
 ```sh
-git clone https://github.com/Nyetokid/Jambul.git
-cd Jambul
-./scripts/setup.sh   # installs the git hooks that keep secrets out of commits
-./scripts/run.sh     # builds a debug build and launches it
-./scripts/test.sh    # runs the unit tests
+git clone --branch v0.11.0 --single-branch https://github.com/Nyetokid/Jambul.git Jambul-0.11.0
+cd Jambul-0.11.0
+./scripts/setup.sh
+./scripts/run.sh
 ```
 
 ## Privacy
@@ -92,13 +90,13 @@ Jambul never reads a login token.
 Jambul aims for about 0% CPU while idle and less than 30 MB of memory. It reacts to system events instead of polling. The one exception is the Mac working hard: once it has warmed up, Jambul reads the CPU load once a minute until the load eases off and the Mac cools down. The System tab reads its numbers every two seconds, only while it's open. Anything that keeps moving on its own either moves in short steps on a beat, holding still in between, or uses Core Animation, and it pauses while nobody can see the island.
 
 ## Contributing
-Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and see the [roadmap](docs/ROADMAP.md) and the [architecture notes](docs/ARCHITECTURE.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+[Report a bug or suggest a feature](https://github.com/Nyetokid/Jambul/issues/new/choose). See the [contribution guide](CONTRIBUTING.md), [roadmap](docs/ROADMAP.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
 
 To report a security problem, see [SECURITY.md](SECURITY.md); please don't open a public issue for it.
 
 ## License
-Copyright © 2026 Debi Kurnia. Jambul's code is released under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only).
+Copyright © 2026 Debi Kurnia. Jambul remains free to use. The [new license](LICENSE) applies only to releases after 0.11.0.
 
-The name Jambul, its icons and the Si Jambul character aren't covered by the GPL. You can use them to build Jambul and to share unmodified copies of it, but a modified version you share needs a name, icons and character of its own.
+The code in [0.11.0](https://github.com/Nyetokid/Jambul/tree/v0.11.0#license) is still GPL-3.0-only. The Jambul name, icons and Si Jambul are separate from that grant. Earlier releases keep the licenses that came with them, including MIT.
 
 Jambul is an independently developed macOS utility. Third-party product names identify the tools referenced in Jambul and belong to their respective owners. Jambul is not affiliated with, endorsed by, or sponsored by Apple, Anthropic, Google, or OpenAI.

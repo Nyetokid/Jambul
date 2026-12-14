@@ -2,9 +2,7 @@ name: Notify website
 
 # Starts the website's "Build & deploy" (debikurnia/Jambulweb), so jambul.web.id shows new versions,
 # download links and release notes right away instead of at its daily rebuild:
-# - from the Release workflow, once it has published a release. A release published with
-#   GITHUB_TOKEN starts no other workflows, so the release event below never sees those;
-# - when a release is edited, unpublished or deleted on GitHub. GitHub runs a release's workflows from
+# - when a release is published, edited, unpublished or deleted. GitHub runs a release's workflows from
 #   the commit its tag points to, so releases tagged before this file existed don't start it;
 # - by hand (Actions → Notify website → Run workflow), to test the token.
 #
@@ -13,10 +11,6 @@ name: Notify website
 # but not to change its code. Without the secret, a release only logs a notice; a run by hand fails.
 
 on:
-  workflow_call:
-    secrets:
-      JAMBULWEB_DISPATCH_TOKEN:
-        required: false
   release:
     types: [published, unpublished, edited, deleted]
   workflow_dispatch:
