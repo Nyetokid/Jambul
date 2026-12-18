@@ -27,7 +27,9 @@ while read -r _ oid ref _; do
     esac
     git rev-list "$archive..$tip" > "$scratch/commits"
     while read -r commit; do
-        git ls-tree -r --name-only "$commit" > "$scratch/files"
+        # NUL-separated, since git quotes paths with other than ASCII letters, which the patterns would miss.
+        git ls-tree -r -z --name-only "$commit" > "$scratch/names"
+        tr '\0' '\n' < "$scratch/names" > "$scratch/files"
         if grep -Eq '^(Jambul/|JambulTests/|project\.yml$)|\.swift$|\.xcode(proj|workspace)/' "$scratch/files"; then
             echo '✘ This push includes app sources. Use a separate distribution clone.' >&2
             exit 1

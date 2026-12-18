@@ -65,6 +65,38 @@ jobs:
       - name: Scan the files
         run: scripts/scan.sh tree
 
+      # The pre-push hook keeps app sources out, but a push can skip it, and GitHub can't refuse files pushed to a
+      # public repository. So every commit after the last open source release is checked for the paths the hook
+      # refuses, on every push and every day, on every ref. A push to a ref other than a branch or tag starts no
+      # workflow, so those refs are fetched here; pull requests' refs come from pushes and pull requests checked
+      # when they were made.
+      - name: Keep app sources out
+        run: |
+          set -o pipefail
+          archive=44b9b9446a897f212c467bb705ce22299dbac37e # v0.11.0
+          other=$(git ls-remote origin | awk '$2 ~ /^refs\// && $2 !~ /^refs\/(heads|tags|pull)\//' | cut -f2)
+          for ref in $other; do
+            git fetch --quiet --no-tags origin "+$ref:refs/other/${ref#refs/}"
+          done
+          found=0
+          refs=$(git for-each-ref --format='%(objecttype):%(*objecttype):%(refname)')
+          while IFS=: read -r type peeled ref; do
+            [ -n "$ref" ] || continue
+            if [ "${peeled:-$type}" != commit ]; then
+              echo "::error::$ref points at a $type, which the hooks never let through."
+              found=1
+            fi
+          done <<< "$refs"
+          commits=$(git rev-list --all "^$archive")
+          for commit in $commits; do
+            files=$(git ls-tree -r -z --name-only "$commit" | tr '\0' '\n')
+            if grep -Eq '^(Jambul/|JambulTests/|project\.yml$)|\.swift$|\.xcode(proj|workspace)/' <<< "$files"; then
+              echo "::error::Commit $(git rev-parse --short "$commit") holds app sources, which never belong here."
+              found=1
+            fi
+          done
+          exit "$found"
+
   test:
     name: Build and unit tests
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
@@ -81,10 +113,6 @@ jobs:
           for file in README.md LICENSE CHANGELOG.md THIRD_PARTY_NOTICES.md SECURITY.md; do
             test -s "$file"
           done
-          if git ls-files -- Jambul JambulTests '*.swift' '*.xcodeproj/*' project.yml | grep .; then
-            echo '::error::App sources do not belong in the distribution repository.'
-            exit 1
-          fi
 
       # The last open source release is still available to build from this repository.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
