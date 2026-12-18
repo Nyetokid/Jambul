@@ -37,7 +37,7 @@ These features are in the [latest public release](https://github.com/Nyetokid/Ja
 - **Prayer times and imsakiyah:** optional countdowns and reminders for an Indonesian city or regency, with monthly schedules from [EQuran.id](https://equran.id/apidev/shalat) saved for offline use.
 
 ## Next
-- **Calendar** is not in the current download. The optional tab will show today’s and tomorrow’s events from calendars you choose, with a five-minute countdown and silent reminders.
+- **Calendar** is not in the current download. The optional tab will show today’s and tomorrow’s events from calendars you choose, with a five-minute countdown and silent reminders. Google calendars added in System Settings → Internet Accounts will appear too.
 
 ## Candidates
 - AirPods and other Bluetooth devices.
