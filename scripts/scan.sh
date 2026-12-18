@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps secrets and personal data out of Jambul's public repository. The git hooks that
+# Keeps secrets and personal data out of Jambul's repositories and releases. The git hooks that
 # scripts/setup.sh installs run it on every commit, commit message, merge and push, and CI runs it again on GitHub.
 #
 #   scripts/scan.sh staged             the files staged for the next commit, and who is committing them
@@ -12,8 +12,11 @@
 #                                      authors and committers
 #   scripts/scan.sh tree               every file in the index
 #   scripts/scan.sh history            every commit, tag and ref name
+#   scripts/scan.sh release <zip>      a release's ZIP, before it's published: only the app, its license and notices,
+#                                      with no home folder in them but the CI runner's, no private pattern and no token
 #
-# Every file is read straight from git by its object ID, never by its path, and scanned whole:
+# Every file is read straight from git by its object ID, never by its path, or for a release from its ZIP, and scanned
+# whole:
 # - Jambul's own rules, applied by this script so nothing escapes them: home-folder paths, email addresses other than
 #   the project's public ones, CI skip markers in messages, files that must never be committed
 #   (signing material, logs, private phase plans), and archives, PDFs and executables, which can't be
@@ -64,6 +67,14 @@ skip_marker='[[](skip ci|ci skip|no ci|skip actions|actions skip)[]]|^[[:space:]
 forbidden_path='[.](p12|pfx|cer|crt|der|pem|key|p8|mobileprovision|provisionprofile|keychain|keychain-db|log|ips|crash|spindump|shutdownstall|diag|tracev3|logarchive|zip|tar|tgz|gz|bz2|xz|7z|rar|dmg|pkg|xip|ipa|pdf|rtf|rtfd)$|(^|/)[.]env([.][^/]*)?$|(^|/)diagnosticreports/|(^|/)docs/phase-[^/]*$'
 # Case-insensitive: images, which gitleaks reads as binary anyway. Jambul's own rules still read them.
 image_path='[.](png|jpe?g|gif|icns|heic|webp|tiff?|bmp|ico)$'
+# What a release's ZIP may hold: the app, its license and notices, and the macOS metadata ditto may keep for them.
+release_entry='^(__MACOSX/|(__MACOSX/)?(Jambul[.]app(/.*)?|[.]_Jambul[.]app|([.]_)?LICENSE|([.]_)?THIRD_PARTY_NOTICES[.]md))$'
+# Case-insensitive: what must never be inside the app either, on top of what must never be committed.
+release_forbidden='[.](swift|m|mm|c|cc|cpp|xcodeproj|xcworkspace|dsym)(/|$)|(^|/)project[.]yml$'
+release_required='Jambul.app/Contents/MacOS/Jambul Jambul.app/Contents/Info.plist LICENSE THIRD_PARTY_NOTICES.md'
+# Releases are built on GitHub's Mac runners, where the home folder belongs to the user runner. Any other home folder
+# means a build from elsewhere.
+release_home_allowed='^/Users/(runner|Shared|you|username|USER|name)$'
 
 # The private patterns, as written and normalized: lowercase letters and digits only, at least four of them.
 patterns=$scratch/patterns
@@ -307,6 +318,81 @@ check_tag() {
     done
 }
 
+# Scans a release's ZIP. Every entry is checked by name before anything is unpacked; then every file in it is read
+# whole, the app's binary too, since one that keeps its symbols names the folder it was built in. Addresses aren't
+# checked here: they can only come from the sources, which every commit's scan has read, and code reads like them.
+scan_release() {
+    local zip=$1 entry required out file rel label lines magic expected n=0
+    if [[ ! -s $patterns ]]; then
+        fail "no private patterns are set up for this clone, so a release can't be checked (see \"Keeping secrets out\" in CONTRIBUTING.md)"
+        return
+    fi
+    if ! unzip -Z1 "$zip" > "$scratch/entries" 2> /dev/null || [[ ! -s $scratch/entries ]] ||
+        ! unzip -Zl "$zip" > "$scratch/entry-modes" 2> /dev/null || ! unzip -zqq "$zip" > "$scratch/comment" 2> /dev/null ||
+        ! awk '$NF ~ /\/$/ && $4 > 0' "$scratch/entry-modes" > "$scratch/folder-data"; then
+        fail "the ZIP couldn't be read"
+        return
+    fi
+    while IFS= read -r entry; do
+        has_private "$entry" && fail "the ZIP: a name holding a private pattern"
+        if ! printf '%s\n' "$entry" | grep -q -E -- "$release_entry" ||
+            printf '%s\n' "$entry" | grep -q -E -- '(^|/)[.][.](/|$)' ||
+            printf '%s\n' "$entry" | grep -q -i -E -- "$forbidden_path|$release_forbidden"; then
+            fail "the ZIP: $(name_of "$entry") doesn't belong in a release"
+        fi
+    done < "$scratch/entries"
+    for required in $release_required; do
+        grep -q -x -F -- "$required" "$scratch/entries" || fail "the ZIP: $required is missing"
+    done
+    # A link could lead the unpacking out of the scratch folder, and the app has none. ditto writes no comment and no
+    # data in a folder's entry, and unzip would leave either unread.
+    grep -q '^l' "$scratch/entry-modes" && fail "the ZIP holds a link, which a release doesn't need"
+    [[ -s $scratch/comment ]] && fail "the ZIP has a comment, which a release doesn't need"
+    [[ -s $scratch/folder-data ]] && fail "the ZIP stores data in a folder's entry, which unzip leaves unread"
+    [[ $found -eq 0 ]] || return
+    out=$(mktemp -d "$scratch/release.XXXXXX")
+    mkdir "$out/files" "$out/gitleaks"
+    : > "$out/map"
+    if ! unzip -qq "$zip" -d "$out/files" 2> /dev/null || ! chmod -R u+rwX "$out/files" ||
+        ! find "$out/files" -type f -print0 | sort -z > "$out/list"; then
+        fail "the ZIP couldn't be unpacked"
+        return
+    fi
+    expected=$(grep -c -v '/$' "$scratch/entries")
+    while IFS= read -r -d '' file; do
+        n=$((n + 1))
+        rel=${file#"$out/files/"}
+        label="the ZIP: $(name_of "$rel")"
+        # Zip, PDF, RTF, gzip, 7z, RAR, xar, xz, bzip2, zstd, LZFSE and tar can't be read for any of this.
+        magic=$(head -c 6 "$file" | od -An -tx1 | tr -d ' \n')
+        case $magic in
+        504b0304* | 25504446* | 7b5c727466* | 1f8b* | 377abcaf* | 52617221* | 78617221* | fd377a585a00* | 425a68* \
+            | 28b52ffd* | 6276782d* | 62767831* | 62767832* | 6276786e*)
+            fail "$label: an archive, compressed file, PDF or RTF document, which can't be scanned"
+            ;;
+        esac
+        [[ $(head -c 262 "$file" | tail -c 5 | od -An -tx1 | tr -d ' \n') == 7573746172 ]] &&
+            fail "$label: a tar archive, which can't be scanned"
+        lines=$(lines_matching "$file" "$home_path" "$release_home_allowed")
+        [[ -n $lines ]] && fail "$label: a home-folder path other than the CI runner's, on line $lines"
+        if [[ $(tr -d '\000' < "$file" | wc -c) -eq $(wc -c < "$file") ]]; then
+            check_private "$label" "$file"
+        elif grep -a -q -i -F -f "$patterns" "$file"; then
+            # A binary file is matched only as written: ignoring punctuation there would join unrelated bytes into
+            # chance matches.
+            fail "$label: a private pattern"
+        fi
+        # Tokens are printable, so gitleaks gets each file's printable runs, binaries and images included.
+        { echo; tr -c '[:print:]\t' '\n' < "$file"; } > "$out/gitleaks/$n"
+        printf '%s\t%s\n' "$n" "$label" >> "$out/map"
+    done < "$out/list"
+    [[ $n -eq $expected ]] || fail "the ZIP: only $n of its $expected files could be unpacked"
+    if [[ -n $(ls "$out/gitleaks") ]]; then
+        (cd "$out/gitleaks" && gitleaks_run dir .)
+        report_leaks "the ZIP" $? "$out/map"
+    fi
+}
+
 mode=${1:-}
 [[ $# -gt 0 ]] && shift
 case $mode in
@@ -354,6 +440,10 @@ range)
     [[ $# -gt 0 ]] || { echo "usage: scripts/scan.sh range <revs>..." >&2; exit 2; }
     scan_range "$@"
     ;;
+release)
+    [[ $# -eq 1 ]] || { echo "usage: scripts/scan.sh release <zip>" >&2; exit 2; }
+    scan_release "$1"
+    ;;
 tree)
     if ! git ls-files -s -z > "$scratch/index"; then
         fail "the index couldn't be listed"
@@ -379,7 +469,14 @@ history)
     ;;
 esac
 
-if [[ $found -ne 0 ]]; then
+if [[ $found -ne 0 && $mode == release ]]; then
+    cat >&2 <<'EOF'
+
+Don't publish this ZIP. Fix what was found and check it again; for a false positive, see "Keeping secrets out" in
+CONTRIBUTING.md.
+EOF
+    exit 1
+elif [[ $found -ne 0 ]]; then
     cat >&2 <<'EOF'
 
 Nothing was let through. Remove what was found; for a false positive, see "Keeping secrets out" in CONTRIBUTING.md.
