@@ -23,13 +23,13 @@ Jambul turns the notch into a living island. Hover over it to open it, move away
 - **Prayer times:** turn on Settings → Prayer and choose an Indonesian province, then a city or regency. The Prayer tab follows that area's time zone, even when you travel. Choose a 5, 10 or 15 minute countdown beside the notch, or just a peek when it's time. Fasting adds Imsak and marks Maghrib as Iftar. Sound is optional.
 - **[Live Activities](#live-activities):** follow terminal commands beside the notch, see progress from scripts that report it and keep the display on until the last command finishes.
 - **Battery:** peeks when the charger is plugged in or out and when the battery is full, plus low-battery warnings at 20% and 5% that wait until you can see them.
-- **System:** a tab with your Mac's temperature, memory, CPU load and free disk space, read only while it's open, naming the app using the most CPU while it's busy. Peeks warn when your Mac runs hot, works hard for ten minutes, or runs out of memory, and while it's hot or out of memory a sign stays beside the notch. You can turn the warnings off in Settings.
+- **System:** see your Mac’s temperature, memory, CPU load and free disk space. Under heavy load the tab names the busiest app. Even with the tab closed, Jambul can warn about heat, ten minutes of heavy CPU use or critical memory pressure. Turn warnings off in Settings.
 - **Usage limits:** how much of your Claude and Codex limits you've used and when they start over. Peeks warn at 80% and 95% and when a limit runs out, and a peek tells you when it's back. Each subscription can be turned on or off in Settings; Codex starts off. Automatic Antigravity usage checks via headless `agy -p` are paused.
 - **Coding sessions.** Follow Claude Code, Codex and Antigravity in one Sessions tab and one indicator beside the notch. Peeks show confirmed requests for your attention and how turns end. Enable each client in Settings. For Codex, review Jambul's hooks in `/hooks` and start or reopen a local session. Codex needs a reachable shared App Server for live approval and question status. Reopen `agy` to load its hooks and status line.
 - **Si Jambul:** a crested bird peeks over the island with a move for each kind of news: it nods, winks or claps when a session is done, yawns when the battery runs low and fans itself when your Mac runs hot. It visits at most once in ten minutes for each kind of news. Reduce Motion skips those visits and keeps the bird still on Home. You can turn Si Jambul off in Settings.
 - **Home and tabs:** the first time you open the island, Si Jambul greets you from a fence. Move the pointer near the bird to catch its eye or stroke its crest. The view changes through the day, with the date, battery level and a shortcut to a session waiting for you or a running command. After that the island opens on the last tab you chose.
 - **Full screen friendly:** at rest the island never covers a full-screen app, and opened there it shows the day and time the hidden menu bar would. It can also hide completely in full screen; news you must see, like a timer ending, still shows.
-- **Settings:** open at login, hover speed, haptic taps, hiding in full screen, Si Jambul, the timer's sound, system warnings, coding sessions, and which usage limits to show. Reduce Motion is respected.
+- **Settings:** General covers login, hover, haptics, full screen, Si Jambul, timer sounds and system warnings. AI Tools groups usage limits and sessions by tool. Prayer is optional. Jambul respects Reduce Motion.
 
 ## Requirements
 - macOS 27 or later.
@@ -65,7 +65,7 @@ jambul run --title "Progress demo" -- /bin/sh -c '
 
 Hover over the train or the command’s time or percentage beside the notch, or click the command on Home. This opens a temporary page, not a tab. Move away and the next time you open the island from the camera it returns to your last tab. **Next** switches between commands. **Keep Awake** here lasts until all monitored commands finish, including ones started later. It doesn't replace an existing hold. You can turn it off on the Keep Awake tab.
 
-Jambul monitors up to 32 commands at a time. If the island is full or closed, the command still runs in Terminal with its usual input, output and exit code, but Keep Awake won't wait for it. The CLI warns if the command isn't monitored or if the app doesn't confirm in time. Quitting Jambul ends monitoring and the command's Keep Awake hold, not the command. Reopening doesn't reconnect it.
+Jambul monitors up to 32 commands at a time. If Jambul isn’t running or is already monitoring 32 commands, the command still runs in Terminal with its usual input, output and exit code, but Keep Awake won't wait for it. The CLI warns if the command isn't monitored or if the app doesn't confirm in time. Quitting Jambul ends monitoring and the command's Keep Awake hold, not the command. Reopening doesn't reconnect it.
 
 Commands that finish together share a peek. For a failure or disconnect, open **Command Issues** in Jambul’s menu bar menu to see the name and exit code or disconnect notice, even if a later command succeeded. Click an issue to dismiss it. The menu item disappears when none remain.
 
@@ -98,7 +98,7 @@ Jambul gets usage limits from the tools on your Mac.
 Jambul never reads a login token.
 
 ## Performance
-Jambul aims for about 0% CPU while idle and less than 30 MB of memory. It reacts to system events instead of polling. The one exception is the Mac working hard: once it has warmed up, Jambul reads the CPU load once a minute until the load eases off and the Mac cools down. The System tab reads its numbers every two seconds, only while it's open. Anything that keeps moving on its own either moves in short steps on a beat, holding still in between, or uses Core Animation, and it pauses while nobody can see the island.
+The idle island targets near-zero CPU and under 30 MB before Si Jambul’s first peek, about 31 MB afterwards. Opening the menu bar menu adds memory separately. The System tab refreshes every two seconds while visible, except for disk space, which refreshes every 30 seconds. With warnings enabled, a warm Mac also triggers a CPU check once a minute until the load eases and the Mac cools down.
 
 ## Feedback & Support
 [Report a bug or suggest a feature](https://github.com/Nyetokid/Jambul/issues/new/choose). See the [contribution guide](CONTRIBUTING.md), [roadmap](docs/ROADMAP.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
