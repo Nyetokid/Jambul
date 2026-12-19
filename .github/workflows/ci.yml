@@ -97,29 +97,9 @@ jobs:
           done
           exit "$found"
 
-  test:
-    name: Build and unit tests
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    # Xcode 27, the version Jambul is developed with. GitHub lists this image as a preview.
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
+      # The 0.11.0 archive never changes, so it isn't built here any more. Its source stays at the v0.11.0 tag.
       - name: Check the public distribution files
         run: |
           for file in README.md LICENSE CHANGELOG.md THIRD_PARTY_NOTICES.md SECURITY.md; do
             test -s "$file"
           done
-
-      # The last open source release is still available to build from this repository.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: 44b9b9446a897f212c467bb705ce22299dbac37e # v0.11.0
-          path: archive
-          persist-credentials: false
-
-      - name: Build and test the 0.11.0 archive
-        run: ./archive/scripts/test.sh
